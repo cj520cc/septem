@@ -1,0 +1,254 @@
+import Foundation
+import SeptemCore
+import SeptemDesign
+import SeptemEngines
+
+var passed = 0
+var failed = 0
+
+func expect(_ condition: @autoclosure () -> Bool, _ message: String) {
+    if !condition() {
+        fputs("FAIL: \(message)\n", stderr)
+        failed += 1
+    }
+}
+
+func runTest(_ name: String, _ body: () throws -> Void) {
+    let before = failed
+    do {
+        try body()
+    } catch {
+        fputs("FAIL [\(name)]: threw \(error)\n", stderr)
+        failed += 1
+    }
+    if failed == before {
+        print("PASS: \(name)")
+        passed += 1
+    }
+}
+
+// 1. Content Pack Integrity & Counts
+runTest("ContentPackIntegrityAndCounts") {
+    let store = try ContentStore(verifyChecksum: true)
+    expect(store.checksumVerified, "checksumVerified should be true")
+    expect(store.subjects.count == 7, "expected 7 subjects, got \(store.subjects.count)")
+    expect(store.manifest.stats["primaryVolumes"] == 33, "expected 33 primary volumes")
+    expect(store.poems.count == 60, "expected 60 poems, got \(store.poems.count)")
+    expect(store.masterpieces.count == 12, "expected 12 masterpieces, got \(store.masterpieces.count)")
+    expect(store.elements.count == 118, "expected 118 elements, got \(store.elements.count)")
+    expect(store.equations.count == 20, "expected 20 equations, got \(store.equations.count)")
+    expect(store.provinces.count == 34, "expected 34 provinces, got \(store.provinces.count)")
+    expect(store.ipaGroups.flatMap(\.symbols).count == 48, "expected 48 IPA symbols")
+    expect(store.projects.count == 8, "expected 8 interdisciplinary projects")
+    expect(store.projects.contains { $0.id == "proj.rainwater" }, "expected proj.rainwater")
+    expect(store.historicalSources.count == 4, "expected 4 historical sources")
+    expect(store.grammarCards.count == 4, "expected 4 grammar cards")
+    expect(!store.search(query: "凸透镜").isEmpty, "search for 凸透镜 should return results")
+    expect(store.editionDiffNote(forKP: "math.kp.linear_graph", currentEditionId: "math.pep") != nil, "dual-edition diff note should exist")
+}
+
+// 2. SM-2 Scheduler & Mastery Engine
+runTest("SM2SchedulerAndMastery") {
+    let r1 = SM2Scheduler.schedule(previous: nil, kpId: "k1", quality: 4, now: 0)
+    expect(r1.repetitions == 1 && r1.intervalDays == 1, "r1 should be rep=1, interval=1")
+
+    let r2 = SM2Scheduler.schedule(previous: r1, kpId: "k1", quality: 4, now: 86_400)
+    expect(r2.repetitions == 2 && r2.intervalDays == 6, "r2 should be rep=2, interval=6")
+
+    let r3 = SM2Scheduler.schedule(previous: r2, kpId: "k1", quality: 5, now: 7 * 86_400)
+    expect(r3.repetitions == 3 && r3.intervalDays > 6, "r3 should grow interval > 6")
+
+    let fail = SM2Scheduler.schedule(previous: r3, kpId: "k1", quality: 1, now: 20 * 86_400)
+    expect(fail.repetitions == 0 && fail.intervalDays == 1 && fail.lapses == 1, "lapse should reset")
+
+    var low = r1
+    for _ in 0..<10 { low = SM2Scheduler.schedule(previous: low, kpId: "k1", quality: 0, now: 0) }
+    expect(low.easeFactor >= 1.3, "easeFactor floor must be >= 1.3")
+
+    expect(MasteryEngine.computeLevel(weightedAccuracy: 0.95, reviewIntervalDays: 30, attempts: 10, hasCompletedExperiment: true) == 5, "mastery level 5")
+    expect(MasteryEngine.computeLevel(weightedAccuracy: 0.92, reviewIntervalDays: 14, attempts: 10) == 4, "mastery level 4")
+    expect(MasteryEngine.computeLevel(weightedAccuracy: 0.85, reviewIntervalDays: 2, attempts: 10) == 3, "mastery level 3")
+    expect(MasteryEngine.computeLevel(weightedAccuracy: 0.65, reviewIntervalDays: 0, attempts: 5) == 2, "mastery level 2")
+    expect(MasteryEngine.computeLevel(weightedAccuracy: 0.30, reviewIntervalDays: 0, attempts: 5) == 1, "mastery level 1")
+    expect(MasteryEngine.computeLevel(weightedAccuracy: 0.0, reviewIntervalDays: 0, attempts: 0) == 0, "mastery level 0")
+
+    let content = try ContentStore(verifyChecksum: true)
+    let now: Int64 = 1_000_000
+    let dueRev = ReviewItem(kpId: "phy.kp.pressure", repetitions: 1, easeFactor: 2.5, intervalDays: 1, dueAt: now - 10, lapses: 0)
+    let weakM = KPMastery(kpId: "math.kp.linear_graph", level: 2, score: 0.5, attempts: 4, correct: 2, lastAt: now - 100, manualOverride: false)
+    let recs = MasteryEngine.buildRecommendations(knowledgePoints: content.knowledgePoints, masteryMap: ["math.kp.linear_graph": weakM], reviewQueue: [dueRev], now: now, limit: 3)
+    expect(recs.count == 3, "should return 3 recommendations")
+    expect(recs[0].kpId == "phy.kp.pressure", "due review should come first")
+    expect(recs[1].kpId == "math.kp.linear_graph", "weak KP should come second")
+}
+
+// 3. Persistence, Exam Checkpoint, Backup Roundtrip, Tamper Rejection & Snapshot Rollback
+runTest("PersistenceBackupAndSnapshot") {
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("septem_selftest_\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: tmp) }
+
+    let content = try ContentStore(verifyChecksum: true)
+    let store = try UserStore(directory: tmp, content: content, seedDemoIfEmpty: false)
+    guard let q = content.quizItem(id: "q.phy.1") else {
+        expect(false, "missing q.phy.1")
+        return
+    }
+
+    let ok = try store.recordAttempt(profileId: "default", item: q, selectedAnswer: "4 Pa")
+    expect(!ok, "wrong answer should return false")
+    expect(store.listMistakes(profileId: "default").count == 1, "mistake should be logged")
+
+    // Exam checkpoint
+    let exam = ExamSession(
+        id: "exam.math", title: "测试卷", subjectId: "math",
+        itemIds: ["q.math.1"], answers: ["q.math.1": "(0, -3)"], flaggedIds: ["q.math.1"],
+        currentIndex: 0, remainingSeconds: 1200, submitted: false, score: 0, totalScore: 10,
+        updatedAt: Int64(Date().timeIntervalSince1970)
+    )
+    try store.saveExamSession(profileId: "default", session: exam)
+    let loadedExam = store.loadExamSession(profileId: "default", id: "exam.math")
+    expect(loadedExam?.answers["q.math.1"] == "(0, -3)", "exam checkpoint should restore")
+
+    // Export backup
+    let exported = try store.exportBackupData(profileId: "default", profileName: "默认档案")
+
+    // Tamper checksum
+    var json = try JSONSerialization.jsonObject(with: exported) as! [String: Any]
+    json["checksum"] = "sha256:0000000000000000"
+    let tampered = try JSONSerialization.data(withJSONObject: json)
+    var threw = false
+    do {
+        _ = try store.importBackupData(tampered, into: "default", createPreSnapshot: false)
+    } catch {
+        threw = true
+    }
+    expect(threw, "tampered backup must throw")
+    expect(store.listMistakes(profileId: "default").count == 1, "data must stay intact after rejected import")
+
+    // Snapshot & rollback
+    let snap = try store.createSnapshot(profileId: "default", reason: "测试快照")
+    try store.clearProfileData(profileId: "default")
+    expect(store.listMistakes(profileId: "default").isEmpty, "data should be cleared")
+    try store.rollback(to: snap, profileId: "default")
+    expect(store.listMistakes(profileId: "default").count == 1, "rollback should restore mistake")
+
+    // Full import roundtrip
+    try store.clearProfileData(profileId: "default")
+    _ = try store.importBackupData(exported, into: "default", createPreSnapshot: false)
+    expect(store.listMistakes(profileId: "default").count == 1, "import roundtrip should restore mistake")
+}
+
+// 4. Local PDF Report Export
+runTest("PDFReportExport") {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("septem_report_\(UUID().uuidString).pdf")
+    defer { try? FileManager.default.removeItem(at: url) }
+    let data = ReportSummaryData(
+        periodLabel: "周报",
+        totalHours: 6.5,
+        streakDays: 12,
+        accuracyPercent: 82,
+        completedTasks: 17,
+        subjectMastery: [("语文", 3.1, "#D98590"), ("数学", 2.8, "#6F94D9"), ("物理", 2.6, "#E39B66")],
+        weakPoints: [("化学", "方程式配平", 1)]
+    )
+    try ReportExporter.renderPDF(data: data, to: url)
+    let bytes = try Data(contentsOf: url)
+    expect(bytes.count > 500, "PDF should be non-empty")
+    expect(String(data: bytes.prefix(5), encoding: .ascii) == "%PDF-", "file should have PDF header")
+}
+
+// 5. Physics Invariants
+runTest("PhysicsInvariants") {
+    let r2f = PhysicsSolvers.convexLens(u: 20, f: 10)
+    expect(abs((r2f.imageDistance ?? 0) - 20) < 1e-6, "u=2f -> v=2f")
+    expect(abs((r2f.magnification ?? 0) - (-1)) < 1e-6, "u=2f -> m=-1")
+    expect(r2f.isReal, "u=2f -> real image")
+
+    expect(PhysicsSolvers.convexLens(u: 10, f: 10).imageDistance == nil, "u=f -> no image")
+
+    let rVirt = PhysicsSolvers.convexLens(u: 5, f: 10)
+    expect(!rVirt.isReal && (rVirt.magnification ?? 0) > 1.0, "u<f -> virtual upright magnified")
+
+    let snell = PhysicsSolvers.snellRefraction(incidenceDeg: 60, n1: 1.0, n2: 1.333)
+    expect(abs((snell.refractionDeg ?? 0) - 40.5) < 0.2, "Snell air->water i=60 -> r~40.5")
+    expect(!snell.isTIR, "air->water cannot TIR")
+
+    let tir = PhysicsSolvers.snellRefraction(incidenceDeg: 60, n1: 1.5, n2: 1.0)
+    expect(tir.isTIR && tir.refractionDeg == nil, "glass->air i=60 -> TIR")
+
+    expect(abs(PhysicsSolvers.liquidPressure(densityKgM3: 1000, depthM: 0.5) - 5000) < 1e-6, "p=rho*g*h")
+    expect(abs(PhysicsSolvers.buoyancy(liquidDensity: 1000, displacedVolumeM3: 2e-4) - 2.0) < 1e-6, "F_b=rho*g*V")
+    expect(abs(PhysicsSolvers.leverEffort(resistanceForce: 30, resistanceArm: 0.2, effortArm: 0.6) - 10.0) < 1e-6, "F1L1=F2L2")
+    expect(abs(PhysicsSolvers.pulleyEfficiency(loadWeight: 60, ropeCount: 2, pullForce: 40) - 0.75) < 1e-6, "eta=G/(nF)")
+    let c = PhysicsSolvers.ohmCircuit(voltage: 12, r1: 6, r2: 6, parallel: false)
+    expect(abs(c.current - 1.0) < 1e-6 && abs(c.power - 12.0) < 1e-6, "Ohm series")
+}
+
+// 6. Math Invariants
+runTest("MathInvariants") {
+    let angles = MathSolvers.triangleAngles(a: (0, 0), b: (3, 0), c: (0, 4))
+    expect(abs((angles.0 + angles.1 + angles.2) - 180.0) < 1e-6, "triangle angles sum 180")
+    expect(abs(MathSolvers.pythagoreanHypotenuse(a: 6, b: 8) - 10.0) < 1e-6, "6-8-10 right triangle")
+    let v = MathSolvers.quadraticVertex(a: 1, b: -2, c: 4)
+    expect(abs((v?.h ?? 0) - 1.0) < 1e-6 && abs((v?.k ?? 0) - 3.0) < 1e-6, "quadratic vertex (1, 3)")
+    expect(MathSolvers.quadraticRoots(a: 1, b: -3, c: 2) == [1.0, 2.0], "quadratic roots [1, 2]")
+}
+
+// 7. Chemistry Gaussian Elimination Balancer (ALL 20 equations)
+runTest("ChemBalancerAll20Equations") {
+    let store = try ContentStore(verifyChecksum: true)
+    for eq in store.equations {
+        guard let solved = ChemBalancer.solve(reactants: eq.reactants, products: eq.products) else {
+            expect(false, "failed to solve \(eq.display)")
+            continue
+        }
+        let check = ChemBalancer.checkBalance(reactants: eq.reactants, products: eq.products, coeffs: solved)
+        expect(check.isBalanced, "not balanced: \(eq.display) -> \(solved)")
+        expect(check.isMinimal, "not minimal integer: \(eq.display) -> \(solved)")
+    }
+}
+
+// 8. Chinese Dictation LCS Diff & English Writing Analyzer
+runTest("ChineseDiffAndEnglishAnalyzer") {
+    let exact = ChineseDictationDiff.compare(expected: "不识庐山真面目，只缘身在此山中。", input: "不识庐山真面目只缘身在此山中")
+    expect(abs(exact.accuracy - 1.0) < 1e-6, "exact match accuracy 1.0")
+    let wrong = ChineseDictationDiff.compare(expected: "只缘身在此山中", input: "只因身在此山中")
+    expect(wrong.accuracy < 1.0, "wrong char lowers accuracy")
+    expect(wrong.tokens.contains { $0.kind == .wrong }, "wrong token detected")
+
+    let analysis = EnglishWritingAnalyzer.analyze("First, I like reading. However, I also enjoy science. In conclusion, learning is fun.")
+    expect(analysis.wordCount > 10, "word count > 10")
+    expect(analysis.foundConnectors.contains("first") && analysis.foundConnectors.contains("however") && analysis.foundConnectors.contains("in conclusion"), "connectors detected")
+}
+
+// 9. v6.0 GeoSolvers & Rheostat Series Circuit
+runTest("GeoSolversAndRheostatCircuit") {
+    let g1 = GeoSolvers.globeInfo(lat: 40, lon: 30)
+    expect(g1.hemisphere == "北半球 · 东半球", "40N 30E hemisphere")
+    expect(g1.latitudeBand == "中纬度（30°–60°）", "40N latitude band")
+    expect(g1.climateZone == "北温带", "40N climate zone")
+
+    let g2 = GeoSolvers.globeInfo(lat: -10, lon: -60)
+    expect(g2.hemisphere == "南半球 · 西半球" && g2.climateZone == "热带", "10S 60W tropical")
+
+    let g3 = GeoSolvers.globeInfo(lat: 70, lon: 0)
+    expect(g3.climateZone == "北寒带", "70N arctic")
+
+    let st = GeoSolvers.climateStats(temps: [-4, -1, 6, 14, 20, 25, 26, 25, 20, 13, 5, -2], rain: [3, 6, 10, 22, 34, 78, 185, 160, 48, 22, 8, 2])
+    expect(abs(st.tempRange - 30) < 1e-6, "Beijing temp range 30")
+    expect(st.annualRain > 500 && st.summerRainSharePct > 70, "Beijing monsoon rain share > 70%")
+
+    let rain = GeoSolvers.rainwaterVolumeLiters(areaM2: 20, rainfallMm: 30)
+    expect(abs(rain.m3 - 0.6) < 1e-6 && abs(rain.liters - 600.0) < 1e-6, "20m2 * 30mm = 0.6m3 = 600L")
+
+    let cOpen = PhysicsSolvers.rheostatSeriesCircuit(voltage: 6, r1: 10, r2: 20, switchClosed: false)
+    expect(cOpen.current == 0 && cOpen.p1 == 0, "open switch gives 0 current")
+
+    let cClosed = PhysicsSolvers.rheostatSeriesCircuit(voltage: 6, r1: 10, r2: 20, switchClosed: true)
+    expect(abs(cClosed.current - 0.20) < 1e-6, "I = 0.20A")
+    expect(abs(cClosed.u1 - 2.0) < 1e-6 && abs(cClosed.u2 - 4.0) < 1e-6, "U1=2V U2=4V")
+    expect(abs(cClosed.p1 - 0.40) < 1e-6, "P1 = 0.40W")
+}
+
+print("\nSUMMARY: \(passed) passed, \(failed) failed")
+exit(failed == 0 ? 0 : 1)

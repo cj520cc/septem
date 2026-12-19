@@ -1,0 +1,36 @@
+{
+  "packId": "com.veritas.septem.base",
+  "version": "1.0.0",
+  "schemaVersion": 1,
+  "contentVersion": "2026.12.1",
+  "fileName": "content.septemcontent",
+  "sha256": "bac04c746ce3feba5e1c4f459bc2dd66023607a75f6695996f4b62eda7732b10",
+  "builtAt": "2026-12-19T15:51:28Z",
+  "subjects": [
+    "chinese",
+    "math",
+    "english",
+    "history",
+    "geo",
+    "physics",
+    "chem"
+  ],
+  "stats": {
+    "subjects": 7,
+    "primaryVolumes": 33,
+    "editions": 12,
+    "knowledgePoints": 35,
+    "questions": 42,
+    "experiments": 12,
+    "projects": 8,
+    "poems": 60,
+    "masterpieces": 12,
+    "elements": 118,
+    "equations": 20,
+    "provinces": 34,
+    "historyEvents": 18,
+    "historicalSources": 4,
+    "grammarCards": 4,
+    "ipaSymbols": 48
+  }
+}

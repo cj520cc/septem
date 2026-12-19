@@ -1,0 +1,413 @@
+import SeptemCore
+import SeptemDesign
+import SeptemEngines
+import SwiftUI
+
+// MARK: - ActivityHostView (Focus mode: 精讲 / 实验 / 练习)
+
+public struct ActivityHostView: View {
+    @EnvironmentObject private var app: AppState
+    public let kpId: String
+    @State private var mode: ActivityMode
+    @State private var practiceIdx: Int = 0
+    @State private var selectedOption: String?
+    @State private var submitted: Bool = false
+
+    public init(kpId: String, initialMode: ActivityMode) {
+        self.kpId = kpId
+        self._mode = State(initialValue: initialMode)
+    }
+
+    public var body: some View {
+        let kp = app.content.knowledgePoint(id: kpId)
+        let sid = kp?.subjectId ?? "physics"
+        let subName = SubjectID(rawValue: sid)?.displayName ?? "物理"
+        let col = SubjectColorSet.forSubject(sid)
+
+        VStack(spacing: 0) {
+            // 60pt Focus Header Bar (matches PDF p.3)
+            HStack {
+                Button {
+                    if let s = SubjectID(rawValue: sid) { app.openSubject(s) }
+                    else { app.route = .home }
+                } label: {
+                    Text("\(subName) › \(kp?.gradeBand ?? "") › \(kp?.title ?? "")")
+                        .font(SeptemFonts.ui(14, weight: .medium))
+                        .foregroundStyle(SeptemPalette.ink2)
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+
+                SegmentedModeBar(
+                    items: ActivityMode.allCases.map { ($0, $0.rawValue) },
+                    selection: $mode,
+                    subject: col
+                )
+
+                Spacer()
+
+                Button("返回首页") { app.route = .home }
+                    .buttonStyle(PaperSecondaryButtonStyle(compact: true))
+            }
+            .padding(.horizontal, 28)
+            .frame(height: 60)
+            .background(SeptemPalette.paper)
+            .overlay(Divider().overlay(SeptemPalette.border), alignment: .bottom)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    switch mode {
+                    case .guide:
+                        guideContent(kp: kp, col: col)
+                    case .lab:
+                        labContent(subjectId: sid)
+                    case .practice:
+                        practiceContent(kpId: kpId, subjectId: sid, col: col)
+                    }
+                }
+                .padding(28)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func guideContent(kp: KnowledgePoint?, col: SubjectColorSet) -> some View {
+        if let res = app.content.studyResource(forKP: kpId) {
+            PaperCard(padding: 28) {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack {
+                        SubjectCapsule(title: kp?.code ?? "", subject: col)
+                        Text(res.title).font(SeptemFonts.ui(24, weight: .semibold))
+                        Spacer()
+                        Button("朗读") { app.speech.speak(res.payload.summary, language: "zh-CN") }
+                            .buttonStyle(PaperSecondaryButtonStyle(compact: true))
+                    }
+                    Text(res.payload.summary).font(SeptemFonts.ui(15.5)).lineSpacing(6).foregroundStyle(SeptemPalette.ink)
+                    Text(res.payload.formula)
+                        .font(SeptemFonts.mono(15, weight: .semibold))
+                        .foregroundStyle(col.deep)
+                        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(col.tint).clipShape(RoundedRectangle(cornerRadius: 10))
+                    VStack(alignment: .leading, spacing: 8) {
+                        SectionLabel("核心要点")
+                        ForEach(res.payload.keyPoints, id: \.self) { pt in
+                            Text("• \(pt)").font(SeptemFonts.ui(14.5)).foregroundStyle(SeptemPalette.ink)
+                        }
+                    }
+                    Divider()
+                    Text("例题：\(res.payload.example)").font(SeptemFonts.ui(14)).foregroundStyle(SeptemPalette.ink2)
+                    Text("易错提醒：\(res.payload.pitfall)")
+                        .font(SeptemFonts.ui(13.5)).foregroundStyle(col.deep)
+                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(col.tint).clipShape(RoundedRectangle(cornerRadius: 10))
+                    HStack {
+                        Spacer()
+                        Button("进入实验 / 工具") { mode = .lab }.buttonStyle(PaperSecondaryButtonStyle())
+                        Button("开始练习") { mode = .practice }.buttonStyle(SubjectPrimaryButtonStyle(subject: col))
+                    }
+                }
+            }
+        } else if let kp {
+            PaperCard(padding: 28) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(kp.title).font(SeptemFonts.ui(24, weight: .semibold))
+                    Text("课标要求：\(kp.standardRef)").font(SeptemFonts.ui(13)).foregroundStyle(SeptemPalette.muted)
+                    Text("学习目标：\(kp.contentRequirement)").font(SeptemFonts.ui(15))
+                    Text("学业要求：\(kp.academicRequirement)").font(SeptemFonts.ui(14.5)).foregroundStyle(SeptemPalette.ink2)
+                    HStack {
+                        Spacer()
+                        Button("进入实验 / 工具") { mode = .lab }.buttonStyle(SubjectPrimaryButtonStyle(subject: col))
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func labContent(subjectId: String) -> some View {
+        switch subjectId {
+        case "physics":
+            PhysicsLabView(
+                onSaveRecord: { params, res in
+                    try? app.userStore.logExperimentRun(profileId: app.activeProfile.id, experimentId: "exp.phy.lens", paramsSummary: params, resultSummary: res)
+                    app.showToast("✓ 实验记录已保存到本机")
+                },
+                onEnterPractice: { mode = .practice }
+            )
+        case "math":
+            MathLabView(
+                onSaveRecord: { params, res in
+                    try? app.userStore.logExperimentRun(profileId: app.activeProfile.id, experimentId: "exp.math.func", paramsSummary: params, resultSummary: res)
+                    app.showToast("✓ 实验记录已保存到本机")
+                },
+                onEnterPractice: { mode = .practice }
+            )
+        case "chem":
+            ChemLabView(equations: app.content.equations, elements: app.content.elements, molecules: app.content.molecules)
+        case "chinese":
+            ChineseStudioView(poems: app.content.poems, masterpieces: app.content.masterpieces, onSpeak: { text in
+                app.speech.speak(text, language: "zh-CN")
+            })
+        case "english":
+            EnglishLabView(sentences: app.content.shadowSentences, vocab: app.content.vocab, ipaGroups: app.content.ipaGroups, grammarCards: app.content.grammarCards, speech: app.speech)
+        case "history":
+            HistoryStudioView(events: app.content.historyEvents, sources: app.content.historicalSources, onEnterPractice: { mode = .practice })
+        case "geo":
+            GeoMapView(provinces: app.content.provinces, stations: app.content.climateStations)
+        default:
+            EmptyStateView(message: "暂未配置该学科工具")
+        }
+    }
+
+    @ViewBuilder
+    private func practiceContent(kpId: String, subjectId: String, col: SubjectColorSet) -> some View {
+        let pool = app.content.items(forKP: kpId).isEmpty ? app.content.items(forSubject: subjectId) : app.content.items(forKP: kpId)
+        if pool.isEmpty {
+            EmptyStateView(message: "暂无题目")
+        } else {
+            let item = pool[practiceIdx % pool.count]
+            PaperCard(padding: 26) {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack {
+                        Text("第 \(practiceIdx % pool.count + 1) / \(pool.count) 题").font(SeptemFonts.mono(13, weight: .semibold)).foregroundStyle(SeptemPalette.muted)
+                        SubjectCapsule(title: item.typeLabel, subject: col)
+                        Spacer()
+                    }
+                    Text(item.stem).font(SeptemFonts.ui(18, weight: .medium)).foregroundStyle(SeptemPalette.ink)
+
+                    VStack(spacing: 10) {
+                        ForEach(item.options, id: \.self) { opt in
+                            let isSel = selectedOption == opt
+                            let isCorrect = opt == item.answer
+                            let bg: Color = {
+                                if submitted && isCorrect { return SeptemPalette.successTint }
+                                if submitted && isSel && !isCorrect { return SeptemPalette.errorTint }
+                                return isSel ? col.tint : SeptemPalette.paper
+                            }()
+                            Button {
+                                guard !submitted else { return }
+                                selectedOption = opt
+                            } label: {
+                                HStack {
+                                    Text(opt).font(SeptemFonts.ui(14.5)).foregroundStyle(SeptemPalette.ink)
+                                    Spacer()
+                                    if submitted && isCorrect { Text("✓ 正确").font(SeptemFonts.ui(12.5, weight: .semibold)).foregroundStyle(SeptemPalette.success) }
+                                    if submitted && isSel && !isCorrect { Text("✕ 错误").font(SeptemFonts.ui(12.5, weight: .semibold)).foregroundStyle(SeptemPalette.error) }
+                                }
+                                .padding(14).background(bg).clipShape(RoundedRectangle(cornerRadius: 10))
+                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(isSel ? col.main : SeptemPalette.border, lineWidth: isSel ? 1.5 : 1))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+
+                    if submitted {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("解析：\(item.explanation)").font(SeptemFonts.ui(13.5)).foregroundStyle(SeptemPalette.ink)
+                            Text("易错点：\(item.pitfall)").font(SeptemFonts.ui(13)).foregroundStyle(col.deep)
+                        }
+                        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(col.tint).clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
+
+                    HStack {
+                        Spacer()
+                        if !submitted {
+                            Button("提交答案") {
+                                guard let sel = selectedOption else { return }
+                                let ok = app.recordAnswer(item: item, answer: sel, context: "practice")
+                                submitted = true
+                                app.showToast(ok ? "✓ 回答正确" : "已自动加入错题本")
+                            }
+                            .buttonStyle(SubjectPrimaryButtonStyle(subject: col))
+                            .disabled(selectedOption == nil)
+                        } else {
+                            Button("下一题") {
+                                practiceIdx += 1; selectedOption = nil; submitted = false
+                            }
+                            .buttonStyle(SubjectPrimaryButtonStyle(subject: col))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - ExamView (matches samples/exam.html)
+
+public struct ExamView: View {
+    @EnvironmentObject private var app: AppState
+    public let subjectId: String
+    public let title: String
+
+    @State private var items: [QuizItem] = []
+    @State private var currentIdx: Int = 0
+    @State private var answers: [String: String] = [:]
+    @State private var flagged: Set<String> = []
+    @State private var remainingSec: Int = 45 * 60
+    @State private var submitted: Bool = false
+    @State private var score: Int = 0
+
+    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    public init(subjectId: String, title: String) {
+        self.subjectId = subjectId
+        self.title = title
+    }
+
+    public var body: some View {
+        let col = SubjectColorSet.forSubject(subjectId)
+        let mm = remainingSec / 60, ss = remainingSec % 60
+        let currentItem = items.indices.contains(currentIdx) ? items[currentIdx] : nil
+
+        VStack(spacing: 0) {
+            HStack {
+                Text(title).font(SeptemFonts.ui(15, weight: .semibold))
+                Spacer()
+                Text(String(format: "剩余时间 %02d:%02d", mm, ss))
+                    .font(SeptemFonts.mono(13.5, weight: .semibold))
+                    .foregroundStyle(SeptemPalette.ink)
+                Button(submitted ? "返回" : "交卷") {
+                    if submitted { app.route = .home }
+                    else { submitExam() }
+                }
+                .buttonStyle(SubjectPrimaryButtonStyle(subject: col, compact: true))
+            }
+            .padding(.horizontal, 28).frame(height: 60)
+            .overlay(Divider().overlay(SeptemPalette.border), alignment: .bottom)
+
+            HStack(alignment: .top, spacing: 20) {
+                if submitted {
+                    PaperCard(padding: 32) {
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text("测评完成").font(SeptemFonts.ui(24, weight: .semibold))
+                            Text("得分：\(score) / \(items.count * 10)")
+                                .font(SeptemFonts.mono(28, weight: .bold)).foregroundStyle(col.deep)
+                            Text("错题已自动入库，可前往错题本进行针对性重练。")
+                                .font(SeptemFonts.ui(14)).foregroundStyle(SeptemPalette.muted)
+                            HStack(spacing: 12) {
+                                Button("查看错题本") { app.route = .wrongAnswers }.buttonStyle(SubjectPrimaryButtonStyle(subject: col))
+                                Button("返回首页") { app.route = .home }.buttonStyle(PaperSecondaryButtonStyle())
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                } else if let q = currentItem {
+                    PaperCard(padding: 26) {
+                        VStack(alignment: .leading, spacing: 18) {
+                            HStack {
+                                Text("第 \(currentIdx + 1) / \(items.count) 题").font(SeptemFonts.mono(13, weight: .semibold)).foregroundStyle(SeptemPalette.muted)
+                                SubjectCapsule(title: q.typeLabel, subject: col)
+                                Spacer()
+                            }
+                            Text(q.stem).font(SeptemFonts.ui(18, weight: .medium))
+                            VStack(spacing: 10) {
+                                ForEach(q.options, id: \.self) { opt in
+                                    let sel = answers[q.id] == opt
+                                    Button {
+                                        answers[q.id] = opt
+                                        saveCheckpoint()
+                                    } label: {
+                                        HStack {
+                                            Text(opt).font(SeptemFonts.ui(14.5)).foregroundStyle(SeptemPalette.ink)
+                                            Spacer()
+                                            if sel { Text("已选").font(SeptemFonts.ui(12, weight: .semibold)).foregroundStyle(col.deep) }
+                                        }
+                                        .padding(14)
+                                        .background(sel ? col.tint : SeptemPalette.paper)
+                                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(sel ? col.main : SeptemPalette.border, lineWidth: sel ? 1.5 : 1))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            HStack {
+                                Button("上一题") { if currentIdx > 0 { currentIdx -= 1 } }.buttonStyle(PaperSecondaryButtonStyle())
+                                Button(flagged.contains(q.id) ? "取消标记" : "标记本题") {
+                                    if flagged.contains(q.id) { flagged.remove(q.id) } else { flagged.insert(q.id) }
+                                    saveCheckpoint()
+                                }.buttonStyle(PaperSecondaryButtonStyle())
+                                Spacer()
+                                Button("下一题") { if currentIdx + 1 < items.count { currentIdx += 1 } }
+                                    .buttonStyle(SubjectPrimaryButtonStyle(subject: col))
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+
+                // Answer Sheet Grid
+                PaperCard(padding: 18) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack {
+                            SectionLabel("答题卡")
+                            Spacer()
+                            Text("已答 \(answers.count)/\(items.count)").font(SeptemFonts.mono(12)).foregroundStyle(SeptemPalette.muted)
+                        }
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
+                            ForEach(Array(items.enumerated()), id: \.offset) { idx, q in
+                                let answered = answers[q.id] != nil
+                                let isFlag = flagged.contains(q.id)
+                                let active = idx == currentIdx
+                                Button { currentIdx = idx } label: {
+                                    Text("\(idx + 1)")
+                                        .font(SeptemFonts.mono(12.5, weight: .semibold))
+                                        .foregroundStyle(isFlag ? SeptemPalette.warning : (answered ? col.deep : SeptemPalette.ink2))
+                                        .frame(width: 34, height: 34)
+                                        .background(answered ? col.tint : SeptemPalette.paper)
+                                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(active ? SeptemPalette.ink : (isFlag ? SeptemPalette.warning : SeptemPalette.border), lineWidth: active ? 2 : 1))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        Text("答案会自动保存在本机；退出后可继续作答。")
+                            .font(SeptemFonts.ui(11.5)).foregroundStyle(SeptemPalette.muted)
+                    }
+                }
+                .frame(width: 248)
+            }
+            .padding(28)
+            Spacer()
+        }
+        .onAppear(perform: loadOrInit)
+        .onReceive(timer) { _ in
+            if !submitted && remainingSec > 0 { remainingSec -= 1 }
+        }
+    }
+
+    private func loadOrInit() {
+        let pool = app.content.items(forSubject: subjectId)
+        items = pool.isEmpty ? Array(app.content.items.prefix(10)) : pool
+        if let saved = app.userStore.loadExamSession(profileId: app.activeProfile.id, id: "exam.\(subjectId)"), !saved.submitted {
+            answers = saved.answers
+            flagged = Set(saved.flaggedIds)
+            currentIdx = min(saved.currentIndex, max(items.count - 1, 0))
+            remainingSec = saved.remainingSeconds
+        }
+    }
+
+    private func saveCheckpoint() {
+        let s = ExamSession(
+            id: "exam.\(subjectId)", title: title, subjectId: subjectId,
+            itemIds: items.map(\.id), answers: answers, flaggedIds: Array(flagged),
+            currentIndex: currentIdx, remainingSeconds: remainingSec,
+            submitted: submitted, score: score, totalScore: items.count * 10,
+            updatedAt: Int64(Date().timeIntervalSince1970)
+        )
+        try? app.userStore.saveExamSession(profileId: app.activeProfile.id, session: s)
+    }
+
+    private func submitExam() {
+        var correctCount = 0
+        for q in items {
+            let ans = answers[q.id] ?? ""
+            if app.recordAnswer(item: q, answer: ans, context: "exam") { correctCount += 1 }
+        }
+        score = correctCount * 10
+        submitted = true
+        saveCheckpoint()
+    }
+}
