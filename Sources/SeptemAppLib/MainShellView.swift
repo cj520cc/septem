@@ -197,8 +197,8 @@ public struct MainShellView: View {
             KnowledgeGraphView(subject: subj)
         case .activity(let kpId, let mode):
             ActivityHostView(kpId: kpId, initialMode: mode)
-        case .exam(let sid, let title):
-            ExamView(subjectId: sid, title: title)
+        case .exam(let sid, let title, let unitExamId):
+            ExamView(subjectId: sid, title: title, unitExamId: unitExamId)
         }
     }
 }

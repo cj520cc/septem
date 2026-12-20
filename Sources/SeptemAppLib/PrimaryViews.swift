@@ -32,7 +32,7 @@ public struct HomeView: View {
                     }
                     Spacer()
                     HStack(spacing: 8) {
-                        pillBadge("连续学习 12 天")
+                        pillBadge("连续学习 \(app.streakDays) 天")
                         pillBadge(lastSnapshotText)
                     }
                 }
@@ -233,8 +233,11 @@ public struct SubjectCenterView: View {
                         app.route = .knowledgeGraph(subject)
                     }.buttonStyle(PaperSecondaryButtonStyle())
                     Button("单元测评") {
-                        let title = subject == .math ? "八下 · 第十九章 单元测" : "\(subject.displayName) · 阶段测评"
-                        app.route = .exam(subjectId: subject.rawValue, title: title)
+                        if let uExam = app.content.unitExams(forSubject: subject.rawValue).first {
+                            app.route = .exam(subjectId: subject.rawValue, title: uExam.title, unitExamId: uExam.id)
+                        } else {
+                            app.route = .exam(subjectId: subject.rawValue, title: "\(subject.displayName) · 阶段测评", unitExamId: nil)
+                        }
                     }.buttonStyle(PaperSecondaryButtonStyle())
                     Button("导出本学科备份") {
                         app.exportSubjectBackupWithPanel(subjectId: subject.rawValue)

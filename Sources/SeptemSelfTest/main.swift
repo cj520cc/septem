@@ -250,5 +250,61 @@ runTest("GeoSolversAndRheostatCircuit") {
     expect(abs(cClosed.p1 - 0.40) < 1e-6, "P1 = 0.40W")
 }
 
+// 10. Issue #1 P0 Factual Fixes & Showcase Unit Gate
+runTest("Issue1P0FixesAndShowcaseUnit") {
+    let store = try ContentStore(verifyChecksum: true)
+
+    // Chemistry electron shells & periods
+    let elByZ = Dictionary(uniqueKeysWithValues: store.elements.map { ($0.z, $0) })
+    expect(elByZ[19]?.shells == [2,8,8,1], "K shells must be [2,8,8,1]")
+    expect(elByZ[20]?.shells == [2,8,8,2], "Ca shells must be [2,8,8,2]")
+    expect(elByZ[26]?.shells == [2,8,14,2], "Fe shells must be [2,8,14,2]")
+    expect(elByZ[29]?.shells == [2,8,18,1], "Cu shells must be [2,8,18,1]")
+    expect(elByZ[92]?.period == 7, "U period must be 7")
+    expect(store.elements.allSatisfy { (1...7).contains($0.period) && $0.shells.reduce(0, +) == $0.z }, "all 118 elements period 1..7 and shell sum == z")
+
+    // Chinese curriculum & 出师表 fix
+    let titles = Set(store.poems.map(\.title))
+    expect(!titles.contains("静夜思") && !titles.contains("春夜喜雨"), "elementary poems removed")
+    let chushi = store.poems.first { $0.title == "出师表" }
+    expect(chushi?.lines.contains("亲贤臣") == true, "出师表 corrected to authentic text")
+
+    // History year fix
+    let printEv = store.historyEvents.first { $0.title == "活字印刷术发明" }
+    expect(printEv?.year == 1041, "movable type year fixed to 1041")
+
+    // English conditional grammar fix
+    let grIf = store.grammarCards.first { $0.id == "gr.if" }
+    expect(grIf?.examples.allSatisfy { $0.lowercased().contains("if ") } == true, "conditional examples must contain If")
+
+    // Showcase unit: Physics G8 Vol.1 Ch.4
+    let ch4KPs = ["phy.kp.light_straight", "phy.kp.reflection", "phy.kp.refraction", "phy.kp.lens"]
+    for kpId in ch4KPs {
+        let qs = store.items(forKP: kpId)
+        expect(qs.count >= 8, "\(kpId) must have >= 8 items")
+        let guide = store.studyResource(forKP: kpId)
+        expect(guide != nil, "\(kpId) must have study guide")
+        expect(guide?.payload.memoryTip != nil, "\(kpId) must have memoryTip")
+        expect(store.flashcard(forKP: kpId) != nil, "\(kpId) must have flashcard")
+    }
+
+    // Unit exam scoping
+    let phyExam = store.unitExam(id: "exam.phy.g8u4")
+    expect(phyExam != nil && (phyExam?.itemIds.count ?? 0) == 12, "exam.phy.g8u4 should have 12 items")
+    let allowedSet = Set(ch4KPs)
+    for qid in phyExam?.itemIds ?? [] {
+        let kp = store.quizItem(id: qid)?.kpId ?? ""
+        expect(allowedSet.contains(kp), "exam.phy.g8u4 item \(qid) belongs to Ch.4 (\(kp))")
+    }
+
+    // Clean new UserStore starts with zero fake data
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("septem_clean_\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: tmp) }
+    let cleanStore = try UserStore(directory: tmp, content: store)
+    expect(cleanStore.masteryMap(profileId: "default").isEmpty, "new profile mastery must start empty")
+    expect(cleanStore.listMistakes(profileId: "default").isEmpty, "new profile mistakes must start empty")
+    expect(cleanStore.listSessions(profileId: "default").isEmpty, "new profile sessions must start empty")
+}
+
 print("\nSUMMARY: \(passed) passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)

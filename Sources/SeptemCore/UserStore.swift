@@ -28,7 +28,7 @@ public final class UserStore {
         return dir
     }
 
-    public init(directory: URL? = nil, content: ContentStore? = nil, seedDemoIfEmpty: Bool = true) throws {
+    public init(directory: URL? = nil, content: ContentStore? = nil, seedDemoIfEmpty: Bool = false) throws {
         let dir = directory ?? Self.defaultSupportDirectory()
         self.appSupportDir = dir
         self.snapshotsDir = dir.appendingPathComponent("Snapshots", isDirectory: true)

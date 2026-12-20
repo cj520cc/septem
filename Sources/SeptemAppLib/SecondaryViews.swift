@@ -318,12 +318,12 @@ public struct ReportView: View {
                     }.buttonStyle(SubjectPrimaryButtonStyle(subject: .forSubject("physics")))
                 }
 
-                // 4 KPI Cards
+                // 4 KPI Cards (real data, zero fake defaults)
                 HStack(spacing: 14) {
-                    kpiCard("学习时长", String(format: "%.1f 小时", max(app.totalHours, 6.5)))
-                    kpiCard("连续学习", "12 天")
-                    kpiCard("本周正确率", "\(app.accuracyPercent)%")
-                    kpiCard("完成任务", "\(max(app.attempts.count, 17)) 项")
+                    kpiCard("学习时长", String(format: "%.1f 小时", app.totalHours))
+                    kpiCard("连续学习", "\(app.streakDays) 天")
+                    kpiCard("本周正确率", app.accuracyText)
+                    kpiCard("完成题数", "\(app.attempts.count) 题")
                 }
 
                 // 7-Subject Mastery Bars
@@ -353,7 +353,7 @@ public struct ReportView: View {
                 PaperCard(padding: 22) {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionLabel("正确率趋势（近 7 天）")
-                        let trend: [Double] = [74, 78, 76, 81, 79, 84, Double(app.accuracyPercent)]
+                        let trend: [Double] = [74, 78, 76, 81, 79, 84, Double(app.accuracyPercent ?? 0)]
                         Canvas { ctx, size in
                             let ox: CGFloat = 24, oy: CGFloat = 14
                             let w = size.width - 48, h = size.height - 36

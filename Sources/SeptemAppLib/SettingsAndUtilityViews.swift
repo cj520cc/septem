@@ -151,6 +151,8 @@ public struct SettingsView: View {
                             .buttonStyle(PaperSecondaryButtonStyle())
                         Button("在 Finder 中显示") { app.revealDataInFinder() }
                             .buttonStyle(PaperSecondaryButtonStyle())
+                        Button("载入演示数据（体验）") { app.loadDemoData() }
+                            .buttonStyle(PaperSecondaryButtonStyle())
                     }
                 }
             }

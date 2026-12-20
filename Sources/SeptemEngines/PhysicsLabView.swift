@@ -5,7 +5,7 @@ import SwiftUI
 public struct PhysicsLabView: View {
     public enum LabTab: String, CaseIterable, Hashable {
         case lens = "凸透镜成像"
-        case snell = "Snell 激光折射"
+        case snell = "光的反射与折射"
         case mechanics = "力学实验"
         case circuit = "电学电路"
     }
@@ -14,6 +14,8 @@ public struct PhysicsLabView: View {
     // Lens state (matches PDF p.3 default u=20, f=10)
     @State private var u: Double = 20.0
     @State private var f: Double = 10.0
+    @State private var showLensExtension: Bool = false
+    @State private var showSnellExtension: Bool = false
     // Snell state
     @State private var incidence: Double = 60.0
     @State private var n1: Double = 1.0
@@ -84,15 +86,23 @@ public struct PhysicsLabView: View {
                     }
 
                     PaperCard(padding: 18, background: phy.tint, borderColor: phy.main.opacity(0.35)) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            SectionLabel("读数")
-                            readoutRow("像距 v", result.imageDistance.map { String(format: "%.1f cm", $0) } ?? "∞")
-                            readoutRow("放大率 m", result.magnification.map { String(format: "%.1f", $0) } ?? "—")
+                        VStack(alignment: .leading, spacing: 10) {
+                            SectionLabel("成像判断（初中核心）")
                             readoutRow("像的性质", result.nature)
+                            readoutRow("物距范围", u > 2 * f + 0.05 ? "u > 2f（照相机）" : (abs(u - 2 * f) <= 0.05 ? "u = 2f（等大分界）" : (u > f ? "f < u < 2f（投影仪）" : (abs(u - f) < 0.05 ? "u = f（不成像）" : "u < f（放大镜）"))))
+                            Text("口诀：一倍焦距分虚实，二倍焦距分大小；物近像远像变大。")
+                                .font(SeptemFonts.ui(11.5)).foregroundStyle(phy.deep)
                             Divider().background(phy.main.opacity(0.25))
-                            Text("1/f = 1/u + 1/v")
-                                .font(SeptemFonts.mono(13, weight: .medium))
-                                .foregroundStyle(phy.deep)
+                            DisclosureGroup("拓展读数（高中延伸）", isExpanded: $showLensExtension) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    readoutRow("像距 v", result.imageDistance.map { String(format: "%.1f cm", $0) } ?? "∞")
+                                    readoutRow("放大率 m", result.magnification.map { String(format: "%.1f", $0) } ?? "—")
+                                    Text("1/f = 1/u + 1/v").font(SeptemFonts.mono(12)).foregroundStyle(phy.deep)
+                                }
+                                .padding(.top, 6)
+                            }
+                            .font(SeptemFonts.ui(12, weight: .medium))
+                            .foregroundStyle(SeptemPalette.muted)
                         }
                     }
                 }
@@ -137,11 +147,13 @@ public struct PhysicsLabView: View {
         ctx.fill(lensPath, with: .color(Color(hex: "#8AA9D8").opacity(0.22)))
         ctx.stroke(lensPath, with: .color(Color(hex: "#B5C9E8")), lineWidth: 1.5)
 
-        // Focal points F & F'
+        // Focal points F, F', 2F, 2F'
         let fPx = CGFloat(f) * scale
-        for (fx, lbl) in [(cx - fPx, "F"), (cx + fPx, "F′")] {
-            ctx.fill(Path(ellipseIn: CGRect(x: fx - 4, y: cy - 4, width: 8, height: 8)), with: .color(phy.main))
-            ctx.draw(Text(lbl).font(SeptemFonts.mono(12)).foregroundStyle(Color.white.opacity(0.75)), at: CGPoint(x: fx, y: cy + 20))
+        for (fx, lbl, major) in [(cx - fPx, "F", true), (cx + fPx, "F′", true), (cx - 2 * fPx, "2F", false), (cx + 2 * fPx, "2F′", false)] {
+            guard fx > 16 && fx < size.width - 16 else { continue }
+            let r: CGFloat = major ? 4 : 3
+            ctx.fill(Path(ellipseIn: CGRect(x: fx - r, y: cy - r, width: r * 2, height: r * 2)), with: .color(major ? phy.main : Color.white.opacity(0.55)))
+            ctx.draw(Text(lbl).font(SeptemFonts.mono(11)).foregroundStyle(Color.white.opacity(major ? 0.85 : 0.6)), at: CGPoint(x: fx, y: cy + 20))
         }
 
         // Object arrow
@@ -273,11 +285,25 @@ public struct PhysicsLabView: View {
                 }
                 PaperCard(padding: 18, background: phy.tint, borderColor: phy.main.opacity(0.35)) {
                     VStack(alignment: .leading, spacing: 10) {
-                        SectionLabel("实时读数")
-                        readoutRow("反射角", String(format: "%.1f°", res.reflectionDeg))
-                        readoutRow("折射角 r", res.refractionDeg.map { String(format: "%.1f°", $0) } ?? "全反射")
-                        if let crit { readoutRow("临界角", String(format: "%.1f°", crit)) }
-                        Text("n₁ sin i = n₂ sin r").font(SeptemFonts.mono(12.5)).foregroundStyle(phy.deep)
+                        SectionLabel("实时观察（初中核心）")
+                        readoutRow("反射角 = 入射角", String(format: "%.1f°", res.reflectionDeg))
+                        if let rDeg = res.refractionDeg {
+                            let cmp = abs(n1 - n2) < 0.01 ? "方向不变" : (n1 < n2 ? "折射角 < 入射角（向法线偏折）" : "折射角 > 入射角（远离法线）")
+                            Text(cmp).font(SeptemFonts.ui(12.5, weight: .medium)).foregroundStyle(phy.deep)
+                            Text("口诀：空气中的角总是大角。").font(SeptemFonts.ui(11.5)).foregroundStyle(SeptemPalette.ink2)
+                            DisclosureGroup("拓展读数（高中定量）", isExpanded: $showSnellExtension) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    readoutRow("折射角 r", String(format: "%.1f°", rDeg))
+                                    if let crit { readoutRow("临界角", String(format: "%.1f°", crit)) }
+                                    Text("n₁ sin i = n₂ sin r").font(SeptemFonts.mono(11.5)).foregroundStyle(phy.deep)
+                                }
+                                .padding(.top, 4)
+                            }
+                            .font(SeptemFonts.ui(12)).foregroundStyle(SeptemPalette.muted)
+                        } else {
+                            Text("拓展现象：入射角大于临界角，发生全反射。")
+                                .font(SeptemFonts.ui(12.5)).foregroundStyle(phy.deep)
+                        }
                     }
                 }
             }

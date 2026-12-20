@@ -873,7 +873,7 @@ public struct GeoMapView: View {
         case globe = "地球仪与经纬网"
         case contour = "等高线"
         case climate = "气候资料图"
-        case map = "标准地图与定位"
+        case map = "中国政区示意与定位"
     }
 
     public let provinces: [ChinaProvince]

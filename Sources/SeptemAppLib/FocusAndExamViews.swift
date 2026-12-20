@@ -12,6 +12,9 @@ public struct ActivityHostView: View {
     @State private var practiceIdx: Int = 0
     @State private var selectedOption: String?
     @State private var submitted: Bool = false
+    @State private var practiceCompleted: Bool = false
+    @State private var sessionCorrect: Int = 0
+    @State private var sessionWrongIds: [String] = []
 
     public init(kpId: String, initialMode: ActivityMode) {
         self.kpId = kpId
@@ -95,12 +98,57 @@ public struct ActivityHostView: View {
                             Text("• \(pt)").font(SeptemFonts.ui(14.5)).foregroundStyle(SeptemPalette.ink)
                         }
                     }
+
+                    if let sections = res.payload.sections, !sections.isEmpty {
+                        Divider()
+                        VStack(alignment: .leading, spacing: 14) {
+                            ForEach(Array(sections.enumerated()), id: \.offset) { _, sec in
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(sec.heading).font(SeptemFonts.ui(16, weight: .semibold)).foregroundStyle(SeptemPalette.ink)
+                                    Text(sec.body).font(SeptemFonts.ui(14.5)).lineSpacing(6).foregroundStyle(SeptemPalette.ink2)
+                                }
+                            }
+                        }
+                    }
+
+                    if let tbl = res.payload.table, !tbl.headers.isEmpty {
+                        VStack(spacing: 0) {
+                            HStack {
+                                ForEach(tbl.headers, id: \.self) { h in
+                                    Text(h).font(SeptemFonts.ui(12.5, weight: .semibold)).foregroundStyle(SeptemPalette.muted)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .background(SeptemPalette.panel2)
+                            ForEach(Array(tbl.rows.enumerated()), id: \.offset) { _, row in
+                                HStack {
+                                    ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
+                                        Text(cell).font(SeptemFonts.ui(13)).foregroundStyle(SeptemPalette.ink)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                    }
+                                }
+                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .overlay(Divider().overlay(SeptemPalette.hairline), alignment: .bottom)
+                            }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(SeptemPalette.border, lineWidth: 1))
+                    }
+
                     Divider()
                     Text("例题：\(res.payload.example)").font(SeptemFonts.ui(14)).foregroundStyle(SeptemPalette.ink2)
                     Text("易错提醒：\(res.payload.pitfall)")
                         .font(SeptemFonts.ui(13.5)).foregroundStyle(col.deep)
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                         .background(col.tint).clipShape(RoundedRectangle(cornerRadius: 10))
+                    if let tip = res.payload.memoryTip, !tip.isEmpty {
+                        Text("一句话记住：\(tip)")
+                            .font(SeptemFonts.ui(14, weight: .semibold)).foregroundStyle(SeptemPalette.ink)
+                            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(SeptemPalette.panel2).clipShape(RoundedRectangle(cornerRadius: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(col.main.opacity(0.45), lineWidth: 1))
+                    }
                     HStack {
                         Spacer()
                         Button("进入实验 / 工具") { mode = .lab }.buttonStyle(PaperSecondaryButtonStyle())
@@ -165,8 +213,43 @@ public struct ActivityHostView: View {
         let pool = app.content.items(forKP: kpId).isEmpty ? app.content.items(forSubject: subjectId) : app.content.items(forKP: kpId)
         if pool.isEmpty {
             EmptyStateView(message: "暂无题目")
+        } else if practiceCompleted {
+            let lvl = app.masteryMap[kpId]?.level ?? 0
+            PaperCard(padding: 32) {
+                VStack(alignment: .leading, spacing: 16) {
+                    SubjectCapsule(title: "本轮完成", subject: col)
+                    Text("你已完成全部 \(pool.count) 道练习题")
+                        .font(SeptemFonts.ui(24, weight: .semibold))
+                    HStack(spacing: 24) {
+                        Text("答对：\(sessionCorrect) / \(pool.count)")
+                            .font(SeptemFonts.mono(15, weight: .semibold)).foregroundStyle(SeptemPalette.success)
+                        Text("错题：\(sessionWrongIds.count) 道")
+                            .font(SeptemFonts.mono(15, weight: .semibold)).foregroundStyle(sessionWrongIds.isEmpty ? SeptemPalette.success : SeptemPalette.error)
+                        Text("当前掌握度：\(lvl) / 5")
+                            .font(SeptemFonts.mono(15, weight: .semibold)).foregroundStyle(col.deep)
+                    }
+                    HStack(spacing: 12) {
+                        Button("再练一次") {
+                            practiceIdx = 0; selectedOption = nil; submitted = false
+                            practiceCompleted = false; sessionCorrect = 0; sessionWrongIds = []
+                        }.buttonStyle(PaperSecondaryButtonStyle())
+                        if !sessionWrongIds.isEmpty {
+                            Button("查看错题本") { app.route = .wrongAnswers }
+                                .buttonStyle(PaperSecondaryButtonStyle())
+                        }
+                        if let uExam = app.content.unitExams(forSubject: subjectId).first {
+                            Button("进入单元测") {
+                                app.route = .exam(subjectId: subjectId, title: uExam.title, unitExamId: uExam.id)
+                            }.buttonStyle(SubjectPrimaryButtonStyle(subject: col))
+                        } else {
+                            Button("返回首页") { app.route = .home }
+                                .buttonStyle(SubjectPrimaryButtonStyle(subject: col))
+                        }
+                    }
+                }
+            }
         } else {
-            let item = pool[practiceIdx % pool.count]
+            let item = pool[practiceIdx]
             PaperCard(padding: 26) {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack {
@@ -217,14 +300,20 @@ public struct ActivityHostView: View {
                             Button("提交答案") {
                                 guard let sel = selectedOption else { return }
                                 let ok = app.recordAnswer(item: item, answer: sel, context: "practice")
+                                if ok { sessionCorrect += 1 } else { sessionWrongIds.append(item.id) }
                                 submitted = true
                                 app.showToast(ok ? "✓ 回答正确" : "已自动加入错题本")
                             }
                             .buttonStyle(SubjectPrimaryButtonStyle(subject: col))
                             .disabled(selectedOption == nil)
                         } else {
-                            Button("下一题") {
-                                practiceIdx += 1; selectedOption = nil; submitted = false
+                            Button(practiceIdx + 1 >= pool.count ? "查看本轮结果" : "下一题") {
+                                if practiceIdx + 1 >= pool.count {
+                                    practiceCompleted = true
+                                } else {
+                                    practiceIdx += 1
+                                }
+                                selectedOption = nil; submitted = false
                             }
                             .buttonStyle(SubjectPrimaryButtonStyle(subject: col))
                         }
@@ -241,6 +330,7 @@ public struct ExamView: View {
     @EnvironmentObject private var app: AppState
     public let subjectId: String
     public let title: String
+    public let unitExamId: String?
 
     @State private var items: [QuizItem] = []
     @State private var currentIdx: Int = 0
@@ -252,9 +342,10 @@ public struct ExamView: View {
 
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
-    public init(subjectId: String, title: String) {
+    public init(subjectId: String, title: String, unitExamId: String? = nil) {
         self.subjectId = subjectId
         self.title = title
+        self.unitExamId = unitExamId
     }
 
     public var body: some View {
@@ -379,9 +470,15 @@ public struct ExamView: View {
     }
 
     private func loadOrInit() {
-        let pool = app.content.items(forSubject: subjectId)
-        items = pool.isEmpty ? Array(app.content.items.prefix(10)) : pool
-        if let saved = app.userStore.loadExamSession(profileId: app.activeProfile.id, id: "exam.\(subjectId)"), !saved.submitted {
+        if let ueId = unitExamId, let ue = app.content.unitExam(id: ueId) {
+            items = ue.itemIds.compactMap { app.content.quizItem(id: $0) }
+            remainingSec = ue.durationMin * 60
+        } else {
+            let pool = app.content.items(forSubject: subjectId)
+            items = pool.isEmpty ? Array(app.content.items.prefix(10)) : pool
+        }
+        let sessionKey = unitExamId ?? "exam.\(subjectId)"
+        if let saved = app.userStore.loadExamSession(profileId: app.activeProfile.id, id: sessionKey), !saved.submitted {
             answers = saved.answers
             flagged = Set(saved.flaggedIds)
             currentIdx = min(saved.currentIndex, max(items.count - 1, 0))
@@ -390,8 +487,9 @@ public struct ExamView: View {
     }
 
     private func saveCheckpoint() {
+        let sessionKey = unitExamId ?? "exam.\(subjectId)"
         let s = ExamSession(
-            id: "exam.\(subjectId)", title: title, subjectId: subjectId,
+            id: sessionKey, title: title, subjectId: subjectId,
             itemIds: items.map(\.id), answers: answers, flaggedIds: Array(flagged),
             currentIndex: currentIdx, remainingSeconds: remainingSec,
             submitted: submitted, score: score, totalScore: items.count * 10,

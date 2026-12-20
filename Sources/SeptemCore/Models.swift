@@ -114,12 +114,42 @@ public struct TextbookChapter: Codable, Identifiable, Sendable {
     public let kpIds: [String]
 }
 
+public struct StudySection: Codable, Sendable {
+    public let heading: String
+    public let body: String
+}
+
+public struct StudyTable: Codable, Sendable {
+    public let headers: [String]
+    public let rows: [[String]]
+}
+
 public struct StudyGuidePayload: Codable, Sendable {
     public let summary: String
     public let formula: String
     public let keyPoints: [String]
     public let example: String
     public let pitfall: String
+    public let sections: [StudySection]?
+    public let table: StudyTable?
+    public let memoryTip: String?
+}
+
+public struct Flashcard: Codable, Identifiable, Sendable {
+    public let id: String
+    public let kpId: String
+    public let front: String
+    public let back: String
+    public let hint: String
+}
+
+public struct UnitExam: Codable, Identifiable, Sendable {
+    public let id: String
+    public let subjectId: String
+    public let unitId: String
+    public let title: String
+    public let durationMin: Int
+    public let itemIds: [String]
 }
 
 public struct StudyResource: Codable, Identifiable, Sendable {

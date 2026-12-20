@@ -30,6 +30,8 @@ public final class ContentStore {
     public let chapters: [TextbookChapter]
     public let resources: [StudyResource]
     public let items: [QuizItem]
+    public let flashcards: [Flashcard]
+    public let unitExams: [UnitExam]
     public let experiments: [ExperimentConfig]
     public let projects: [ProjectItem]
 
@@ -233,6 +235,29 @@ public final class ContentStore {
             )
         }
 
+        self.flashcards = (try? db.query("SELECT * FROM flashcards"))?.map { row in
+            Flashcard(
+                id: row["id"]?.stringValue ?? "",
+                kpId: row["kp_id"]?.stringValue ?? "",
+                front: row["front"]?.stringValue ?? "",
+                back: row["back"]?.stringValue ?? "",
+                hint: row["hint"]?.stringValue ?? ""
+            )
+        } ?? []
+
+        self.unitExams = (try? db.query("SELECT * FROM unit_exams"))?.map { row in
+            let idsData = (row["item_ids_json"]?.stringValue ?? "[]").data(using: .utf8) ?? Data()
+            let ids = (try? decoder.decode([String].self, from: idsData)) ?? []
+            return UnitExam(
+                id: row["id"]?.stringValue ?? "",
+                subjectId: row["subject_id"]?.stringValue ?? "",
+                unitId: row["unit_id"]?.stringValue ?? "",
+                title: row["title"]?.stringValue ?? "",
+                durationMin: row["duration_min"]?.intValue ?? 30,
+                itemIds: ids
+            )
+        } ?? []
+
         self.experiments = try db.query("SELECT * FROM experiments").map { row in
             let cfgData = (row["config_json"]?.stringValue ?? "{}").data(using: .utf8) ?? Data()
             let cfg = (try? JSONSerialization.jsonObject(with: cfgData) as? [String: Any]) ?? [:]
@@ -305,6 +330,18 @@ public final class ContentStore {
 
     public func items(forKP kpId: String) -> [QuizItem] {
         items.filter { $0.kpId == kpId }
+    }
+
+    public func unitExams(forSubject subjectId: String) -> [UnitExam] {
+        unitExams.filter { $0.subjectId == subjectId }
+    }
+
+    public func unitExam(id: String) -> UnitExam? {
+        unitExams.first { $0.id == id }
+    }
+
+    public func flashcard(forKP kpId: String) -> Flashcard? {
+        flashcards.first { $0.kpId == kpId }
     }
 
     public func editions(forSubject subjectId: String) -> [TextbookEdition] {

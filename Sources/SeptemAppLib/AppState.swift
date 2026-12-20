@@ -14,7 +14,7 @@ public enum AppRoute: Equatable, Hashable {
     case subjectCenter(SubjectID)
     case knowledgeGraph(SubjectID)
     case activity(kpId: String, mode: ActivityMode)
-    case exam(subjectId: String, title: String)
+    case exam(subjectId: String, title: String, unitExamId: String? = nil)
 }
 
 public enum ActivityMode: String, CaseIterable, Hashable {
@@ -63,7 +63,7 @@ public final class AppState: ObservableObject {
         switch route {
         case .subjectCenter(let s), .knowledgeGraph(let s): return s.rawValue
         case .activity(let kpId, _): return content.knowledgePoint(id: kpId)?.subjectId ?? "physics"
-        case .exam(let sid, _): return sid
+        case .exam(let sid, _, _): return sid
         default: return "physics"
         }
     }
@@ -82,15 +82,26 @@ public final class AppState: ObservableObject {
         return Double(totalSec) / 3600.0
     }
 
-    public var accuracyPercent: Int {
-        if attempts.isEmpty { return 82 }
+    public var streakDays: Int {
+        guard !sessions.isEmpty else { return 0 }
+        let cal = Calendar.current
+        let uniqueDays = Set(sessions.map { cal.startOfDay(for: Date(timeIntervalSince1970: TimeInterval($0.startedAt))) })
+        return uniqueDays.count
+    }
+
+    public var accuracyPercent: Int? {
+        guard !attempts.isEmpty else { return nil }
         let cor = attempts.filter(\.correct).count
         return Int((Double(cor) / Double(attempts.count) * 100.0).rounded())
     }
 
+    public var accuracyText: String {
+        accuracyPercent.map { "\($0)%" } ?? "暂无作答"
+    }
+
     public init() {
         let loadedContent = try! ContentStore(verifyChecksum: true)
-        let loadedStore = try! UserStore(content: loadedContent, seedDemoIfEmpty: true)
+        let loadedStore = try! UserStore(content: loadedContent, seedDemoIfEmpty: false)
         self.content = loadedContent
         self.userStore = loadedStore
         let allProfiles = (try? loadedStore.listProfiles()) ?? []
@@ -98,6 +109,12 @@ public final class AppState: ObservableObject {
         self.activeProfile = allProfiles.first ?? UserProfile(id: "default", name: "默认档案", grade: "八年级", semester: "上学期", editions: [:], createdAt: 0)
         self.showOnboarding = loadedStore.getSetting(profileId: activeProfile.id, key: "onboardingCompleted") != "true"
         reloadUserData()
+    }
+
+    public func loadDemoData() {
+        try? userStore.seedSampleProgress(profileId: activeProfile.id, content: content)
+        reloadUserData()
+        showToast("✓ 已载入体验演示数据")
     }
 
     public func reloadUserData() {
@@ -225,10 +242,10 @@ public final class AppState: ObservableObject {
             }
             let reportData = ReportSummaryData(
                 periodLabel: periodLabel,
-                totalHours: max(totalHours, 6.5),
-                streakDays: 12,
-                accuracyPercent: accuracyPercent,
-                completedTasks: max(attempts.count, 17),
+                totalHours: totalHours,
+                streakDays: streakDays,
+                accuracyPercent: accuracyPercent ?? 0,
+                completedTasks: attempts.count,
                 subjectMastery: subjBars,
                 weakPoints: weak
             )
