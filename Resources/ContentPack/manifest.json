@@ -4,8 +4,8 @@
   "schemaVersion": 1,
   "contentVersion": "2026.12.2",
   "fileName": "content.septemcontent",
-  "sha256": "e651b3d810a02829aa56040954f625c88f0b78f71b54afd12b1b92f43c2dc3a8",
-  "builtAt": "2026-12-28T12:37:51Z",
+  "sha256": "fe51925e8055a4dd0bd58206ebf8947136d55b5d43bef66066936e317838a582",
+  "builtAt": "2026-12-28T13:42:37Z",
   "subjects": [
     "chinese",
     "math",
@@ -23,6 +23,7 @@
     "questions": 366,
     "flashcards": 77,
     "unitExams": 10,
+    "visualLessons": 29,
     "experiments": 12,
     "projects": 9,
     "poems": 60,

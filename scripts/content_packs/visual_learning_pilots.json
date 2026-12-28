@@ -1,0 +1,861 @@
+{
+  "pack_id": "visual_learning_pilots",
+  "description": "SEPTEM Visual Learning & Interactive Knowledge System — 14 pilot KPs across all 7 subjects, covering all 9 reusable visual engines.",
+  "visual_lessons": [
+    {
+      "id": "vl.chi.poetry.scene",
+      "kp_id": "chi.kp.poetry_recite",
+      "subject_id": "chinese",
+      "kind": "annotatedIllustration",
+      "title": "《题西林壁》庐山视角标注图解",
+      "subtitle": "跟着苏轼换四个角度看庐山，一秒读懂“不识庐山真面目”",
+      "summary": "用分层山体示意图把诗句里的“横、侧、远、近、高、低”落到真实观察位置，先看到画面再背默写，不易混淆。",
+      "sort": 1,
+      "source_note": "教学矢量示意图（依据统编语文课标古诗文意象绘制，非实景测绘图）",
+      "payload": {
+        "sceneId": "poem_lushan",
+        "sceneCaption": "点击图中编号，查看苏轼观察庐山的视角与对应诗句。",
+        "pins": [
+          {"id": "p1", "index": 1, "x": 0.22, "y": 0.62, "title": "横看成岭", "detail": "从正面平视山脉，连绵起伏成为“岭”。", "tip": "默写易错：“岭”是山字旁，不是“领”。"},
+          {"id": "p2", "index": 2, "x": 0.78, "y": 0.34, "title": "侧成峰", "detail": "从侧面仰视陡峭山脊，孤峰耸立成为“峰”。", "tip": "“峰”从山，“锋”从金，切忌混用。"},
+          {"id": "p3", "index": 3, "x": 0.50, "y": 0.24, "title": "远近高低", "detail": "观察距离和海拔不断变化，山体呈现完全不同的轮廓。", "tip": "四字并列对应前两句的空间变化。"},
+          {"id": "p4", "index": 4, "x": 0.52, "y": 0.68, "title": "只缘身在此山中", "detail": "观察者被局部山势包围，无法看到全貌——引出“当局者迷”的哲理。", "tip": "“缘”意为“因为”，常考字形与释义。"}
+        ]
+      },
+      "check": {
+        "prompt": "诗句“只缘身在此山中”的“缘”字是什么意思？",
+        "options": ["边缘", "因为", "攀缘", "缘分"],
+        "answer": "因为",
+        "explanation": "“只缘身在此山中”意为“只因为自己置身在这座山中”，点明了看不清庐山全貌的原因。"
+      }
+    },
+    {
+      "id": "vl.chi.poetry.mind",
+      "kp_id": "chi.kp.poetry_recite",
+      "subject_id": "chinese",
+      "kind": "mindMap",
+      "title": "古诗文背诵与防错思维导图",
+      "subtitle": "从读音、字形、意象到哲理四步成网",
+      "summary": "将背诵拆成可展开的知识树，逐层回忆画面和易错字，告别死记硬背。",
+      "sort": 2,
+      "source_note": "依据统编版语文 7–9 年级优秀诗文背诵方法整理",
+      "payload": {
+        "rootNode": {
+          "id": "root",
+          "title": "古诗文高效背默",
+          "badge": "四步法",
+          "children": [
+            {
+              "id": "c1",
+              "title": "读准字音与断句",
+              "note": "先过通假字和多音字关",
+              "children": [
+                {"id": "c1a", "title": "通假字识记", "note": "如“说”通“悦”，“反”通“返”"},
+                {"id": "c1b", "title": "节奏停顿", "note": "五言常按 2/3 或 2/1/2，七言常按 4/3"}
+              ]
+            },
+            {
+              "id": "c2",
+              "title": "画面与意象锚定",
+              "note": "先在脑海画景再吐诗句",
+              "children": [
+                {"id": "c2a", "title": "空间视角", "note": "远近高低、仰视俯视（如《题西林壁》）"},
+                {"id": "c2b", "title": "常见意象", "note": "明月思乡、大雁传书、松柏坚贞"}
+              ]
+            },
+            {
+              "id": "c3",
+              "title": "高频易错字清单",
+              "note": "同音异形字重点圈画",
+              "children": [
+                {"id": "c3a", "title": "长风破浪会有时", "note": "写作“长”，不写作“乘”"},
+                {"id": "c3b", "title": "无可奈何花落去", "note": "写作“奈”，不写作“耐”"}
+              ]
+            },
+            {
+              "id": "c4",
+              "title": "主旨与写景说理",
+              "note": "理解题直接加分",
+              "children": [
+                {"id": "c4a", "title": "当局者迷", "note": "《题西林壁》后两句借景说理"}
+              ]
+            }
+          ]
+        }
+      },
+      "check": {
+        "prompt": "默写“______破浪会有时，直挂云帆济沧海”时，易错字正确写法是？",
+        "options": ["乘风", "长风", "常风", "迎风"],
+        "answer": "长风",
+        "explanation": "原句出自李白《行路难（其一）》：“长风破浪会有时，直挂云帆济沧海”，注意是“长”而非“乘”。"
+      }
+    },
+    {
+      "id": "vl.chi.hy.concept",
+      "kp_id": "chi.kp.hy_characters",
+      "subject_id": "chinese",
+      "kind": "conceptMap",
+      "title": "《红岩》人物关系概念图",
+      "subtitle": "点击人物节点与连线，理清狱中斗争与地下联络网",
+      "summary": "把渣滓洞、白公馆与重庆地下党之间的传承、坚守与对立关系画成有向关系图。",
+      "sort": 1,
+      "source_note": "依据《红岩》原著与统编八上名著导读绘制的关系示意图",
+      "payload": {
+        "nodes": [
+          {"id": "xu", "label": "许云峰", "group": "核心领导", "x": 0.22, "y": 0.28, "detail": "重庆地下党领导人，主动吸引敌人注意掩护李敬原，在狱中挖出秘密通道留给战友。"},
+          {"id": "jiang", "label": "江姐（江竹筠）", "group": "坚定信仰", "x": 0.50, "y": 0.22, "detail": "得知丈夫牺牲后强忍悲痛继续工作，受尽竹签钉手指等酷刑仍坚贞不屈。"},
+          {"id": "cheng", "label": "成岗", "group": "秘密宣传", "x": 0.78, "y": 0.30, "detail": "《挺进报》秘密印刷负责人，在狱中写下著名的《我的“自白”书》。"},
+          {"id": "hua", "label": "华子良", "group": "潜伏联络", "x": 0.28, "y": 0.72, "detail": "装疯十五年忍辱负重，利用外出买菜机会传递狱内外关键情报。"},
+          {"id": "luo", "label": "小萝卜头", "group": "纯真希望", "x": 0.54, "y": 0.76, "detail": "宋振中，在牢房里渴望读书和自由，替狱中革命者秘密传递纸条。"},
+          {"id": "fu", "label": "甫志高", "group": "反面叛徒", "x": 0.80, "y": 0.70, "detail": "贪图虚荣、急功近利，被捕后迅速叛变并出卖许云峰、江姐与成岗。"}
+        ],
+        "edges": [
+          {"from": "xu", "to": "jiang", "relation": "协同领导", "kind": "compose", "explanation": "共同坚持地下工作与狱中斗争，成为全体难友的精神支柱。"},
+          {"from": "fu", "to": "xu", "relation": "叛变出卖", "kind": "contrast", "explanation": "甫志高叛变导致沙坪书店暴露，许云峰为掩护同志被捕。"},
+          {"from": "fu", "to": "cheng", "relation": "供出情报", "kind": "contrast", "explanation": "叛徒暴露了秘密印刷所线索，直接造成成岗被捕。"},
+          {"from": "hua", "to": "xu", "relation": "狱外联络", "kind": "causal", "explanation": "华子良利用“疯老头”身份往返狱内外，接通党组织与狱中斗争。"},
+          {"from": "luo", "to": "hua", "relation": "传递信件", "kind": "causal", "explanation": "小萝卜头凭孩子身份自由穿行牢房，协助传递关键情报。"},
+          {"from": "jiang", "to": "cheng", "relation": "信念共鸣", "kind": "compose", "explanation": "两位革命者以不屈意志对抗酷刑，诠释了“红岩精神”。"}
+        ]
+      },
+      "check": {
+        "prompt": "在《红岩》中，装疯十五年忍辱负重并担任狱内外联络员的人物是？",
+        "options": ["许云峰", "华子良", "成岗", "甫志高"],
+        "answer": "华子良",
+        "explanation": "华子良为完成党组织任务长期装疯，赢得敌人松懈后借买菜时机向外传递情报。"
+      }
+    },
+    {
+      "id": "vl.chi.hy.compare",
+      "kp_id": "chi.kp.hy_characters",
+      "subject_id": "chinese",
+      "kind": "comparison",
+      "title": "《红岩》忠贞者与叛徒对照图",
+      "subtitle": "通过面对威胁的选择，快速抓住人物塑造的对比手法",
+      "summary": "同一历史高压下截然不同的选择，凸显革命者精神的崇高与叛徒的卑劣。",
+      "sort": 2,
+      "source_note": "依据《红岩》整本书阅读核心人物分析整理",
+      "payload": {
+        "columns": ["对比维度", "江姐 / 许云峰 / 成岗", "甫志高"],
+        "comparisonRows": [
+          {"aspect": "面对危险", "values": ["沉着掩护同志，宁愿自己被捕", "急功近利，擅自行动暴露组织"], "highlight": "公私抉择"},
+          {"aspect": "面对酷刑与利诱", "values": ["竹签钉手不低头，写下《我的“自白”书》", "未受重刑即变节求生"], "highlight": "信仰强度"},
+          {"aspect": "狱中贡献", "values": ["绣红旗、挖通道、坚持斗争", "带特务指认战友，酿成重大损失"], "highlight": "历史评价"},
+          {"aspect": "艺术作用", "values": ["正面塑造“红岩精神”群像", "反面衬托英雄人物的坚定无畏"], "highlight": "对比手法"}
+        ],
+        "takeaway": "阅读名著人物对比时，抓住“危机选择 → 细节动作 → 主题衬托”三层即可稳拿简答高分。"
+      },
+      "check": {
+        "prompt": "小说着力描写甫志高叛变情节的主要艺术作用是？",
+        "options": ["说明敌特力量强大", "从反面衬托革命者信仰坚定", "制造轻松幽默的气氛", "交代重庆地形特点"],
+        "answer": "从反面衬托革命者信仰坚定",
+        "explanation": "甫志高的懦弱背叛与许云峰、江姐、成岗的宁死不屈形成鲜明对比，突出红岩精神。"
+      }
+    },
+
+    {
+      "id": "vl.math.quad.anim",
+      "kp_id": "math.kp.quadratic",
+      "subject_id": "math",
+      "kind": "animatedLearning",
+      "title": "二次函数顶点与开口动态演示",
+      "subtitle": "拖动时间轴观察参数 a 改变时抛物线开口与最值的演变",
+      "summary": "无需死记表格，直接看抛物线如何随 a 从负变正而翻转，并追踪顶点与对称轴。",
+      "sort": 1,
+      "source_note": "本地实时函数绘图引擎（基于 y = a(x-1)² + k 实时计算）",
+      "payload": {
+        "animationSceneId": "quadratic_vertex_trace",
+        "sliderLabel": "开口参数 a 演进",
+        "sliderUnit": "",
+        "frames": [
+          {"index": 1, "label": "a = -1.5", "t": 0.0, "caption": "开口向下且较窄，顶点 (1, 3) 为最大值点。", "metric": "最大 y = 3"},
+          {"index": 2, "label": "a = -0.5", "t": 0.25, "caption": "a 的绝对值变小，抛物线开口明显变宽，仍向下。", "metric": "最大 y = 3"},
+          {"index": 3, "label": "a = 0.0", "t": 0.5, "caption": "临界状态！二次项消失，退化为水平直线 y = 3（不再是二次函数）。", "metric": "退化为直线"},
+          {"index": 4, "label": "a = +0.5", "t": 0.75, "caption": "开口改为向上且较宽，顶点 (1, -2) 成为最小值点。", "metric": "最小 y = -2"},
+          {"index": 5, "label": "a = +1.5", "t": 1.0, "caption": "a > 0 且变大，开口变窄，图像离对称轴 x = 1 越远上升越快。", "metric": "最小 y = -2"}
+        ]
+      },
+      "check": {
+        "prompt": "对于 y = -2(x - 1)² + 3，它的顶点坐标与开口方向分别是？",
+        "options": ["(1, 3)，开口向上", "(1, 3)，开口向下", "(-1, 3)，开口向下", "(1, -3)，开口向上"],
+        "answer": "(1, 3)，开口向下",
+        "explanation": "顶点式 y = a(x-h)² + k 中 h=1、k=3，所以顶点为 (1, 3)；又 a = -2 < 0，开口向下。"
+      }
+    },
+    {
+      "id": "vl.math.quad.info",
+      "kp_id": "math.kp.quadratic",
+      "subject_id": "math",
+      "kind": "infographic",
+      "title": "二次函数三要素一图通",
+      "subtitle": "把一般式、顶点式和对称轴公式压缩进一张记忆卡",
+      "summary": "做压轴题前先扫一眼四张关键卡片，迅速定位开口、对称轴、顶点与交点。",
+      "sort": 2,
+      "source_note": "依据人教/北师大九年级数学二次函数核心结论整理",
+      "payload": {
+        "headline": "抓住 a、h、k 与 Δ，抛物线尽在掌握",
+        "blocks": [
+          {"title": "开口方向与宽窄", "metric": "a ≠ 0", "detail": "a > 0 向上有最小值；a < 0 向下有最大值；|a| 越大开口越窄。", "tag": "必考"},
+          {"title": "对称轴公式", "metric": "x = -b/(2a)", "detail": "一般式求对称轴直接套公式，记住“左同右异”判 b 符号。", "tag": "高频"},
+          {"title": "顶点式最值", "metric": "(h, k)", "detail": "y = a(x-h)²+k 一眼读出顶点，括号内减号容易漏变号。", "tag": "核心"},
+          {"title": "与 x 轴交点", "metric": "Δ = b²-4ac", "detail": "Δ > 0 两交点，Δ = 0 一交点（相切），Δ < 0 无交点。", "tag": "综合"}
+        ],
+        "footerNote": "小口诀：a 定开口 |a| 定宽窄，左同右异定 b 项，配方直取顶点 (h, k)。"
+      },
+      "check": {
+        "prompt": "抛物线 y = x² - 4x + 1 的对称轴是？",
+        "options": ["x = -2", "x = 2", "x = 4", "x = -4"],
+        "answer": "x = 2",
+        "explanation": "由 x = -b/(2a) = -(-4)/(2×1) = 2，对称轴为直线 x = 2。"
+      }
+    },
+    {
+      "id": "vl.math.pyth.inter",
+      "kp_id": "math.kp.triangle_pyth",
+      "subject_id": "math",
+      "kind": "interactiveDiagram",
+      "title": "勾股定理面积拼接交互图解",
+      "subtitle": "拖动直角边 a 和 b，亲眼验证 a² + b² 永远等于 c²",
+      "summary": "在两条直角边和斜边上动态生成正方形面积块，实时展示三个面积之间的守恒关系。",
+      "sort": 1,
+      "source_note": "本地实时几何面积演示（误差 < 0.01，基于直角三角形边长实时渲染）",
+      "payload": {
+        "interactive": {
+          "sceneId": "pythagoras_area_proof",
+          "instructions": "拖动滑块调整直角边 a 与 b（或点选经典勾股数预设），观察三个正方形面积变化。",
+          "defaultA": 3.0,
+          "defaultB": 4.0,
+          "defaultLabel": "经典 3-4-5 直角三角形",
+          "presets": ["3-4-5", "5-12-13", "6-8-10"]
+        }
+      },
+      "check": {
+        "prompt": "一个直角三角形两直角边分别为 6 cm 和 8 cm，斜边长为多少？",
+        "options": ["9 cm", "10 cm", "12 cm", "14 cm"],
+        "answer": "10 cm",
+        "explanation": "由勾股定理 c² = 6² + 8² = 36 + 64 = 100，故 c = 10 cm。"
+      }
+    },
+    {
+      "id": "vl.math.pyth.proc",
+      "kp_id": "math.kp.triangle_pyth",
+      "subject_id": "math",
+      "kind": "processDiagram",
+      "title": "勾股定理解题四步流程",
+      "subtitle": "先判直角再定斜边，杜绝“哪边是 c”的低级失误",
+      "summary": "按顺序走完四步检查，覆盖求边长、判定直角与实际折叠问题。",
+      "sort": 2,
+      "source_note": "依据八年级几何解题规范整理",
+      "payload": {
+        "direction": "horizontal",
+        "steps": [
+          {"stepNo": 1, "title": "辨认直角", "summary": "标出 90° 角", "detail": "非直角三角形不能直接用勾股定理，必要时先作高。", "tag": "前提"},
+          {"stepNo": 2, "title": "锁定斜边", "summary": "直角对面是 c", "detail": "最长的边才是斜边 c，题中若未说明需分类讨论！", "tag": "易错"},
+          {"stepNo": 3, "title": "列式求解", "summary": "a² + b² = c²", "detail": "求斜边用加法开方，求直角边用减法开方。", "tag": "计算"},
+          {"stepNo": 4, "title": "检验舍负", "summary": "边长为正数", "detail": "检查单位一致并验证任意两边之和大于第三边。", "tag": "核验"}
+        ]
+      },
+      "check": {
+        "prompt": "已知直角三角形两边长为 3 和 5，第三边的平方可能是？",
+        "options": ["只能是 34", "只能是 16", "16 或 34", "25"],
+        "answer": "16 或 34",
+        "explanation": "题目未指明 5 是否为斜边，需分类讨论：若 5 为斜边则 5²-3²=16；若 5 为直角边则 5²+3²=34。"
+      }
+    },
+
+    {
+      "id": "vl.eng.perf.anim",
+      "kp_id": "eng.kp.present_perf",
+      "subject_id": "english",
+      "kind": "animatedLearning",
+      "title": "现在完成时 vs 一般过去时时间轴动画",
+      "subtitle": "沿着过去 → 现在滑动时间指针，直观区分“点”和“桥”",
+      "summary": "一般过去时停留在过去的某个点；现在完成时是一座从过去连向现在的桥梁。",
+      "sort": 1,
+      "source_note": "英语时态语义时间轴示意图（教学抽象模型）",
+      "payload": {
+        "animationSceneId": "tense_timeline",
+        "sliderLabel": "时间轴视角",
+        "sliderUnit": "",
+        "frames": [
+          {"index": 1, "label": "Past Point", "t": 0.0, "caption": "一般过去时：动作发生在过去某一点（yesterday / 2023），与现在割裂。", "metric": "I lived there in 2023."},
+          {"index": 2, "label": "Action Start", "t": 0.33, "caption": "动作从过去起点开始发生（since 2023 标定起点）。", "metric": "since 2023"},
+          {"index": 3, "label": "Ongoing Bridge", "t": 0.66, "caption": "状态持续跨过一段时期（for two years 标定时间段长度）。", "metric": "for 2 years"},
+          {"index": 4, "label": "Now Impact", "t": 1.0, "caption": "现在完成时落点在 Now：强调持续至今或对现在造成的结果。", "metric": "I have lived here for 2 years."}
+        ]
+      },
+      "check": {
+        "prompt": "“He has studied English ______ 2022.” 空格处应填？",
+        "options": ["for", "since", "in", "ago"],
+        "answer": "since",
+        "explanation": "2022 是一个具体时间点，现在完成时中时间点前用 since，时间段前用 for。"
+      }
+    },
+    {
+      "id": "vl.eng.perf.cmp",
+      "kp_id": "eng.kp.present_perf",
+      "subject_id": "english",
+      "kind": "comparison",
+      "title": "for 与 since / 延续与瞬间动词对照",
+      "subtitle": "考场最高频的两组易混搭配一屏对比",
+      "summary": "看到 for/since 立刻检查动词能否“拉长持续”。",
+      "sort": 2,
+      "source_note": "依据初中英语三级语法课标要求整理",
+      "payload": {
+        "columns": ["对比项", "错误写法（高频坑）", "正确写法"],
+        "comparisonRows": [
+          {"aspect": "时间标志", "values": ["for 2023 / since 2 years", "since 2023 / for 2 years"], "highlight": "点用 since 段用 for"},
+          {"aspect": "买书持续", "values": ["I have bought it for 3 days.", "I have had it for 3 days."], "highlight": "buy → have"},
+          {"aspect": "借书持续", "values": ["She has borrowed it for a week.", "She has kept it for a week."], "highlight": "borrow → keep"},
+          {"aspect": "到达/离开", "values": ["He has arrived for 1 hour.", "He has been here for 1 hour."], "highlight": "arrive → be here"}
+        ],
+        "takeaway": "瞬间动词（buy/borrow/leave/die）不与 for/since 时间段连用，需换成延续性表达。"
+      },
+      "check": {
+        "prompt": "哪一句语法完全正确？",
+        "options": ["I have bought this bike for a year.", "I have had this bike for a year.", "I bought this bike since last year.", "I have had this bike since a year."],
+        "answer": "I have had this bike for a year.",
+        "explanation": "buy 是瞬间动词，与 for a year 连用时必须转换为延续性动词 have（过去分词 had）。"
+      }
+    },
+    {
+      "id": "vl.eng.write.inter",
+      "kp_id": "eng.kp.writing_struct",
+      "subject_id": "english",
+      "kind": "interactiveDiagram",
+      "title": "英语句法结构与逻辑连接互动拆解",
+      "subtitle": "切换经典句型预设，点击主谓宾与连接词高亮句子骨架",
+      "summary": "写长难句前先把主干立起来，再往骨架里挂时间、原因与让步连接词。",
+      "sort": 1,
+      "source_note": "初中英语五种基本句型与写作连贯性教学演示",
+      "payload": {
+        "interactive": {
+          "sceneId": "sentence_syntax_tree",
+          "instructions": "选择句型模板，点击下方句子成分卡片查看它在句中的语法作用。",
+          "defaultA": 0.0,
+          "presets": ["SVO 主谓宾", "Although 让步", "Because 因果"]
+        }
+      },
+      "check": {
+        "prompt": "在英语书面表达中，哪一组规则是正确的？",
+        "options": ["Although ... , but ...", "Because ... , so ...", "Although ... , main clause", "So ... , because ..."],
+        "answer": "Although ... , main clause",
+        "explanation": "英语中 although 不能与 but 连用，because 不能与 so 连用，二者只能保留一个。"
+      }
+    },
+    {
+      "id": "vl.eng.write.mind",
+      "kp_id": "eng.kp.writing_struct",
+      "subject_id": "english",
+      "kind": "mindMap",
+      "title": "80–100 词高分作文三段式思维导图",
+      "subtitle": "开头亮观点、主体有衔接、结尾有升华",
+      "summary": "考场 15 分钟快速列提纲的万能结构模板。",
+      "sort": 2,
+      "source_note": "依据中考英语书面表达评分维度整理",
+      "payload": {
+        "rootNode": {
+          "id": "root",
+          "title": "高分短文结构",
+          "badge": "3段式",
+          "children": [
+            {
+              "id": "b1",
+              "title": "Opening 开头（1–2 句）",
+              "note": "直接点题，交代背景",
+              "children": [{"id": "b1a", "title": "常用句式", "note": "I am writing to share ... / As we know, ..."}]
+            },
+            {
+              "id": "b2",
+              "title": "Body 主体（4–6 句）",
+              "note": "2–3 个要点 + 逻辑连接词",
+              "children": [
+                {"id": "b2a", "title": "列举顺序", "note": "First of all / Besides / What's more"},
+                {"id": "b2b", "title": "因果转折", "note": "Therefore / However / As a result"}
+              ]
+            },
+            {
+              "id": "b3",
+              "title": "Ending 结尾（1–2 句）",
+              "note": "总结感受或发出邀请",
+              "children": [{"id": "b3a", "title": "常用句式", "note": "All in all, ... / I hope you can ..."}]
+            }
+          ]
+        }
+      },
+      "check": {
+        "prompt": "写作中想再补充一个支持理由，最合适的过渡词是？",
+        "options": ["However", "What's more", "Although", "Because"],
+        "answer": "What's more",
+        "explanation": "What's more / Besides 表示递进补充；However 表示转折。"
+      }
+    },
+
+    {
+      "id": "vl.his.ancient.concept",
+      "kp_id": "his.kp.ancient_line",
+      "subject_id": "history",
+      "kind": "conceptMap",
+      "title": "秦汉大一统制度因果概念图",
+      "subtitle": "点击制度节点与箭头，看清中央集权如何从建立走向巩固",
+      "summary": "历史不是背年份，而是理顺“背景 → 制度措施 → 历史影响”的因果链。",
+      "sort": 1,
+      "source_note": "依据统编七年级历史上册核心内容绘制的历史因果关系图",
+      "payload": {
+        "nodes": [
+          {"id": "qin", "label": "秦朝统一（前221）", "group": "开端", "x": 0.18, "y": 0.45, "detail": "灭六国结束分裂局面，建立中国历史上第一个统一的多民族封建国家。"},
+          {"id": "junxian", "label": "郡县制", "group": "政治", "x": 0.46, "y": 0.22, "detail": "废除分封制，由中央直接任免地方长官，开创此后历代地方行政基本模式。"},
+          {"id": "tongyi", "label": "书同文·车同轨", "group": "经济文化", "x": 0.46, "y": 0.72, "detail": "统一文字（小篆）、货币（圆形方孔半两钱）、度量衡，便利交流与统治。"},
+          {"id": "hanwu", "label": "汉武帝大一统", "group": "巩固", "x": 0.76, "y": 0.34, "detail": "推行“推恩令”削弱王国势力，罢黜百家、尊崇儒术，加强思想与政治统一。"},
+          {"id": "silk", "label": "丝绸之路", "group": "对外", "x": 0.78, "y": 0.72, "detail": "张骞通西域（凿空）后开辟陆上商路，促进东西方经济文化交流。"}
+        ],
+        "edges": [
+          {"from": "qin", "to": "junxian", "relation": "制度创新", "kind": "causal", "explanation": "为防止地方割据，秦始皇确立郡县制加强中央集权。"},
+          {"from": "qin", "to": "tongyi", "relation": "巩固统一", "kind": "causal", "explanation": "统一文字、货币和度量衡消除六国隔阂。"},
+          {"from": "junxian", "to": "hanwu", "relation": "承袭发展", "kind": "prerequisite", "explanation": "汉承秦制并在郡国并行背景下通过“推恩令”强化中央集权。"},
+          {"from": "hanwu", "to": "silk", "relation": "派遣张骞", "kind": "causal", "explanation": "汉武帝派张骞出使西域，直接促成丝绸之路的开通。"}
+        ]
+      },
+      "check": {
+        "prompt": "汉武帝为解决王国势力过大问题而采纳的措施是？",
+        "options": ["分封制", "郡县制", "推恩令", "科举制"],
+        "answer": "推恩令",
+        "explanation": "汉武帝采纳主父偃建议颁布“推恩令”，使诸侯王封地越分越小，和平削弱了地方割据势力。"
+      }
+    },
+    {
+      "id": "vl.his.ancient.timeline",
+      "kp_id": "his.kp.ancient_line",
+      "subject_id": "history",
+      "kind": "timeline",
+      "title": "中国古代关键演进时间线",
+      "subtitle": "横向滑动把握秦汉 → 隋唐 → 宋元 → 明清主线脉络",
+      "summary": "用 6 个里程碑锚定两千年政治制度与科技文化跃迁。",
+      "sort": 2,
+      "source_note": "依据统编初中历史课标时间坐标整理",
+      "payload": {
+        "timelineItems": [
+          {"label": "前221年", "title": "秦统一六国", "era": "秦汉", "summary": "建立中央集权制度，推行郡县制、统一文字货币。", "impact": "奠定大一统国家格局"},
+          {"label": "前138年", "title": "张骞首次出使西域", "era": "西汉", "summary": "史称“凿空”，为丝绸之路奠定基础。", "impact": "打通中西交流通道"},
+          {"label": "589年", "title": "隋朝统一与科举", "era": "隋唐", "summary": "结束长期分裂，开科举取士先河并开通大运河。", "impact": "推动唐代开放繁荣"},
+          {"label": "1041年", "title": "毕昇发明活字印刷", "era": "北宋", "summary": "以胶泥刻字排版印刷，效率大幅提高。", "impact": "加速世界文明传播"},
+          {"label": "1271年", "title": "元朝建立与行省制", "era": "元代", "summary": "在全国设立行中书省，巩固辽阔疆域。", "impact": "中国省级行政区开端"},
+          {"label": "1405年", "title": "郑和首次下西洋", "era": "明代", "summary": "率庞大船队远航亚非三十余国，和平友好交流。", "impact": "世界航海史壮举"}
+        ]
+      },
+      "check": {
+        "prompt": "中国历史上“行省制度”开创于哪个朝代？",
+        "options": ["唐朝", "北宋", "元朝", "明朝"],
+        "answer": "元朝",
+        "explanation": "元朝在全国推行行省制度，是中国省级行政区划的开端。"
+      }
+    },
+    {
+      "id": "vl.his.modern.proc",
+      "kp_id": "his.kp.modern_china",
+      "subject_id": "history",
+      "kind": "processDiagram",
+      "title": "中国近代化探索演进流程图",
+      "subtitle": "从“学器物”到“学制度”再到“学思想”的三层递进",
+      "summary": "把握救亡图存由浅入深的探索逻辑，回答材料分析题思路清晰。",
+      "sort": 1,
+      "source_note": "依据统编八年级历史上册近代化探索单元整理",
+      "payload": {
+        "direction": "horizontal",
+        "steps": [
+          {"stepNo": 1, "title": "器物层面", "summary": "洋务运动（1861）", "detail": "“自强”“求富”，创办近代军工与民用企业，开启近代化第一步。", "tag": "学技术"},
+          {"stepNo": 2, "title": "制度层面（改良）", "summary": "戊戌变法（1898）", "detail": "主张君主立宪，虽然百日失败但促进了思想启蒙。", "tag": "学制度"},
+          {"stepNo": 3, "title": "制度层面（革命）", "summary": "辛亥革命（1911）", "detail": "推翻清朝与君主专制制度，建立中华民国，民主共和深入人心。", "tag": "建共和"},
+          {"stepNo": 4, "title": "思想层面", "summary": "新文化与五四（1915/1919）", "detail": "高举“民主”“科学”大旗，五四运动标志着新民主主义革命开端。", "tag": "转新民主"}
+        ]
+      },
+      "check": {
+        "prompt": "标志着中国新民主主义革命开端的历史事件是？",
+        "options": ["洋务运动", "辛亥革命", "新文化运动", "五四运动"],
+        "answer": "五四运动",
+        "explanation": "1919 年五四运动中工人阶级登上历史舞台，标志着中国新民主主义革命的开端。"
+      }
+    },
+    {
+      "id": "vl.his.modern.cmp",
+      "kp_id": "his.kp.modern_china",
+      "subject_id": "history",
+      "kind": "comparison",
+      "title": "洋务运动与辛亥革命核心对照",
+      "subtitle": "区分“维护旧制度的改良”与“推翻旧制度的革命”",
+      "summary": "高频简答与选择题常考的两次重大变革横向对比。",
+      "sort": 2,
+      "source_note": "依据统编八上历史课标学业要求整理",
+      "payload": {
+        "columns": ["比较维度", "洋务运动", "辛亥革命"],
+        "comparisonRows": [
+          {"aspect": "根本目的", "values": ["维护清王朝统治", "推翻清王朝，建立共和"], "highlight": "根本不同"},
+          {"aspect": "学习内容", "values": ["西方先进生产技术", "西方民主共和制度"], "highlight": "器物 vs 制度"},
+          {"aspect": "代表人物", "values": ["李鸿章、张之洞等", "孙中山、黄兴等"], "highlight": "阶级差异"},
+          {"aspect": "历史影响", "values": ["客观促进民族资本主义产生", "结束两千多年君主专制"], "highlight": "里程碑"}
+        ],
+        "takeaway": "洋务运动不触动封建制度；辛亥革命推翻的是封建君主专制制度（并非封建剥削制度本身）。"
+      },
+      "check": {
+        "prompt": "辛亥革命最重大的历史功绩是？",
+        "options": ["彻底改变了社会性质", "结束了中国两千多年的君主专制制度", "赶走了全部帝国主义势力", "开启了近代工业化"],
+        "answer": "结束了中国两千多年的君主专制制度",
+        "explanation": "辛亥革命推翻清朝统治、结束君主专制，使民主共和观念深入人心。"
+      }
+    },
+
+    {
+      "id": "vl.geo.contour.scene",
+      "kp_id": "geo.kp.contour",
+      "subject_id": "geo",
+      "kind": "annotatedIllustration",
+      "title": "等高线五大地形部位标注图解",
+      "subtitle": "一眼看穿山峰、山脊、山谷、鞍部与陡崖",
+      "summary": "将抽象的弯曲等高线对应到真实山形和溪流位置，告别死背“凸高为低”。",
+      "sort": 1,
+      "source_note": "教学矢量等高线示意图（依据地理课标地形判读规则绘制，非真实测绘图）",
+      "payload": {
+        "sceneId": "contour_landforms",
+        "sceneCaption": "点击图中编号，查看对应地形部位的等高线特征与野外判定口诀。",
+        "pins": [
+          {"id": "g1", "index": 1, "x": 0.30, "y": 0.34, "title": "山峰（山顶）", "detail": "等高线闭合，数值四周低、中间高，常标黑三角 △。", "tip": "数值向中心递增。"},
+          {"id": "g2", "index": 2, "x": 0.50, "y": 0.42, "title": "鞍部", "detail": "两座山峰之间的低平部位，形状像马鞍。", "tip": "适合作为山间通行山口。"},
+          {"id": "g3", "index": 3, "x": 0.24, "y": 0.68, "title": "山脊", "detail": "等高线弯曲部分向海拔低处凸出（“凸低为脊”）。", "tip": "分水线，不会发育河流。"},
+          {"id": "g4", "index": 4, "x": 0.56, "y": 0.72, "title": "山谷", "detail": "等高线弯曲部分向海拔高处凸出（“凸高为谷”）。", "tip": "集水线，容易发育溪流！"},
+          {"id": "g5", "index": 5, "x": 0.80, "y": 0.46, "title": "陡崖", "detail": "多条等高线重叠在一起，坡度接近垂直。", "tip": "常见瀑布或攀岩选址。"}
+        ]
+      },
+      "check": {
+        "prompt": "在等高线地形图中，最容易发育形成小溪或河流的部位是？",
+        "options": ["山峰", "山脊", "山谷", "鞍部"],
+        "answer": "山谷",
+        "explanation": "山谷等高线向高处凸出，属于集水线，雨水汇集后容易形成河流。"
+      }
+    },
+    {
+      "id": "vl.geo.contour.cmp",
+      "kp_id": "geo.kp.contour",
+      "subject_id": "geo",
+      "kind": "comparison",
+      "title": "山脊 vs 山谷与缓坡 vs 陡坡速查",
+      "subtitle": "两招解决 90% 的等高线读图题",
+      "summary": "对比弯曲方向、水文特征和疏密程度。",
+      "sort": 2,
+      "source_note": "依据七年级地理等高线地形图判读标准整理",
+      "payload": {
+        "columns": ["对比项目", "山脊 / 缓坡", "山谷 / 陡坡"],
+        "comparisonRows": [
+          {"aspect": "弯曲方向", "values": ["山脊：向低处凸（凸低为脊）", "山谷：向高处凸（凸高为谷）"], "highlight": "核心口诀"},
+          {"aspect": "有无河流", "values": ["分水线 · 一般无河流", "集水线 · 易发育河流"], "highlight": "水文判读"},
+          {"aspect": "疏密程度", "values": ["等高线稀疏 → 坡度较缓（省力）", "等高线密集 → 坡度较陡（费力）"], "highlight": "登山选线"},
+          {"aspect": "实际应用", "values": ["修盘山公路选缓坡", "修水库大坝常选口袋形出口"], "highlight": "实践力"}
+        ],
+        "takeaway": "“凸低为脊无溪流，凸高为谷水流急；线密坡陡攀岩好，线疏坡缓登山易。”"
+      },
+      "check": {
+        "prompt": "若想带同学省力登上山顶，应选择等高线怎样分布的路线？",
+        "options": ["重叠处", "密集处", "稀疏处", "任意路线相同"],
+        "answer": "稀疏处",
+        "explanation": "等高线越稀疏表示水平距离内海拔变化越慢，坡度越缓，登山越省力。"
+      }
+    },
+    {
+      "id": "vl.geo.climate.anim",
+      "kp_id": "geo.kp.climate",
+      "subject_id": "geo",
+      "kind": "animatedLearning",
+      "title": "水循环四环节动态演示",
+      "subtitle": "拖动滑块跟随一滴水走完蒸发 → 输送 → 降水 → 径流",
+      "summary": "将海陆间水循环画成动态循环箭头，理解降水与气候分布的成因。",
+      "sort": 1,
+      "source_note": "教学矢量海陆间水循环示意图（非等比例地图）",
+      "payload": {
+        "animationSceneId": "water_cycle",
+        "sliderLabel": "水滴旅程",
+        "sliderUnit": "",
+        "frames": [
+          {"index": 1, "label": "蒸发", "t": 0.0, "caption": "太阳辐射加热海面，液态水蒸发为水汽上升至高空。", "metric": "海洋 → 大气"},
+          {"index": 2, "label": "水汽输送", "t": 0.33, "caption": "盛行风（如夏季风）把湿润水汽从海洋吹向陆地上空。", "metric": "海洋上空 → 陆地上空"},
+          {"index": 3, "label": "降水", "t": 0.66, "caption": "水汽遇冷（或遇山地迎风坡抬升）凝结成云，形成雨雪降落。", "metric": "地形雨 / 锋面雨"},
+          {"index": 4, "label": "地表/地下径流", "t": 1.0, "caption": "降水汇聚成江河湖泊与地下水，最终重新流回海洋完成循环。", "metric": "陆地 → 海洋"}
+        ]
+      },
+      "check": {
+        "prompt": "我国东南沿海夏季降水丰沛，主要依赖水循环中的哪一环节输送水汽？",
+        "options": ["植物蒸腾", "水汽输送", "地下径流", "海水结冰"],
+        "answer": "水汽输送",
+        "explanation": "夏季风将太平洋和印度洋的暖湿水汽输送到陆地上空，是我国东部季风区降水充沛的主要原因。"
+      }
+    },
+    {
+      "id": "vl.geo.climate.proc",
+      "kp_id": "geo.kp.climate",
+      "subject_id": "geo",
+      "kind": "processDiagram",
+      "title": "气候类型“以温定带·以水定型”三步判读",
+      "subtitle": "看到气温曲线 + 降水柱状图，三步直接锁定气候名",
+      "summary": "标准化判读流程避免被个别月份波动误导。",
+      "sort": 2,
+      "source_note": "依据世界气候特征与读图方法整理",
+      "payload": {
+        "direction": "horizontal",
+        "steps": [
+          {"stepNo": 1, "title": "定南北半球", "summary": "看最高温月份", "detail": "7 月热为北半球；1 月热为南半球。", "tag": "第一步"},
+          {"stepNo": 2, "title": "以温定带", "summary": "看最冷月均温", "detail": ">15℃ 热带；0–15℃ 亚热带/温海；<0℃ 温带大陆/季风。", "tag": "第二步"},
+          {"stepNo": 3, "title": "以水定型", "summary": "看降水季节分配", "detail": "年雨型（热带雨林/温海）、夏雨型（季风/草原）、冬雨型（地中海）。", "tag": "第三步"}
+        ]
+      },
+      "check": {
+        "prompt": "某地最冷月均温为 8℃，夏季炎热干燥、冬季温和多雨，它属于哪种气候？",
+        "options": ["热带季风气候", "地中海气候", "温带海洋性气候", "亚热带季风气候"],
+        "answer": "地中海气候",
+        "explanation": "“冬雨夏干”且最冷月在 0–15℃ 之间，是地中海气候最鲜明的特征。"
+      }
+    },
+
+    {
+      "id": "vl.phy.lens.anim",
+      "kp_id": "phy.kp.lens",
+      "subject_id": "physics",
+      "kind": "animatedLearning",
+      "title": "凸透镜物距动态成像动画",
+      "subtitle": "连续拖动蜡烛从 3f 移到 0.5f，实时看两条特殊光线怎么画出像",
+      "summary": "物理光学最直观的动态演示：实时计算 1/v = 1/f - 1/u，同步呈现像的倒正、大小、虚实与对应生活仪器。",
+      "sort": 1,
+      "source_note": "本地实时薄透镜几何光学求解引擎（f = 10 cm，严格遵循高斯公式）",
+      "payload": {
+        "animationSceneId": "lens_dynamic_move",
+        "sliderLabel": "物距 u 移动",
+        "sliderUnit": "cm",
+        "frames": [
+          {"index": 1, "label": "u > 2f", "t": 0.0, "caption": "u = 30 cm（> 2f）：倒立、缩小、实像，照相机工作区。", "metric": "照相机"},
+          {"index": 2, "label": "u = 2f", "t": 0.25, "caption": "u = 20 cm（= 2f）：倒立、等大、实像，像距也恰好为 20 cm。", "metric": "测焦距"},
+          {"index": 3, "label": "f < u < 2f", "t": 0.55, "caption": "u = 15 cm（f < u < 2f）：倒立、放大、实像，光屏需远离透镜。", "metric": "投影仪"},
+          {"index": 4, "label": "u = f", "t": 0.78, "caption": "u = 10 cm（= f）：折射光平行射出，不成像！", "metric": "平行光源"},
+          {"index": 5, "label": "u < f", "t": 1.0, "caption": "u = 6 cm（< f）：正立、放大、虚像，位于物体同侧。", "metric": "放大镜"}
+        ]
+      },
+      "check": {
+        "prompt": "把焦距 10 cm 的凸透镜当作投影仪使用时，幻灯片到镜头的距离应为？",
+        "options": ["小于 10 cm", "等于 10 cm", "10 cm 到 20 cm 之间", "大于 20 cm"],
+        "answer": "10 cm 到 20 cm 之间",
+        "explanation": "投影仪利用 f < u < 2f 时成倒立、放大实像的规律，故 u 应在 10–20 cm 之间。"
+      }
+    },
+    {
+      "id": "vl.phy.lens.scene",
+      "kp_id": "phy.kp.lens",
+      "subject_id": "physics",
+      "kind": "annotatedIllustration",
+      "title": "光具座“三心一线”实验装置标注图解",
+      "subtitle": "点击装置上 4 个关键点，排查实验常见故障与遮挡问题",
+      "summary": "把教材里容易丢分的实验操作细节全部标在光具座图上，支持隐藏标注自测。",
+      "sort": 2,
+      "source_note": "教学矢量光具座示意图（依据初中物理课标必做实验绘制）",
+      "payload": {
+        "sceneId": "convex_lens_bench",
+        "sceneCaption": "点击图中编号了解光具座各器材调节要求与易错点。",
+        "pins": [
+          {"id": "l1", "index": 1, "x": 0.18, "y": 0.50, "title": "点燃的蜡烛", "detail": "蜡烛越烧越短，烛焰位置下降，光屏上的像会向上移动。", "tip": "调节时先调蜡烛高度。"},
+          {"id": "l2", "index": 2, "x": 0.50, "y": 0.44, "title": "凸透镜（光心 O）", "detail": "用黑纸遮住透镜上半部分，光屏上仍成完整的像，只是亮度变暗！", "tip": "常考干扰题。"},
+          {"id": "l3", "index": 3, "x": 0.80, "y": 0.54, "title": "光屏（承接实像）", "detail": "只有实像能呈现在光屏上；虚像无论怎么移光屏都找不到。", "tip": "读数时确保像最清晰。"},
+          {"id": "l4", "index": 4, "x": 0.50, "y": 0.72, "title": "三心一线基准线", "detail": "烛焰中心、光心、光屏中心大致在同一高度，确保像落在光屏中央。", "tip": "实验前必做检查。"}
+        ]
+      },
+      "check": {
+        "prompt": "在光具座实验中，用不透明纸遮住凸透镜的上半部分，光屏上的像会怎样？",
+        "options": ["只剩下半个像", "只剩下上半个像", "依然完整，只是变暗", "完全消失"],
+        "answer": "依然完整，只是变暗",
+        "explanation": "烛焰每一点发出的光线都能通过透镜的下半部分会聚成像，故像依然完整，只是通过的光线减少而变暗。"
+      }
+    },
+    {
+      "id": "vl.phy.lens.info",
+      "kp_id": "phy.kp.lens",
+      "subject_id": "physics",
+      "kind": "infographic",
+      "title": "凸透镜成像五大区间记忆海报",
+      "subtitle": "考前 10 秒一扫而过的视觉速查卡",
+      "summary": "用“分界线”思维把 5 种成像情况收进同一张信息卡。",
+      "sort": 3,
+      "source_note": "依据八年级物理上册光学必做实验结论整理",
+      "payload": {
+        "headline": "一倍焦距分虚实 · 二倍焦距分大小",
+        "blocks": [
+          {"title": "照相机", "metric": "u > 2f", "detail": "倒立 · 缩小 · 实像（f < v < 2f）", "tag": "远景"},
+          {"title": "测焦距", "metric": "u = 2f", "detail": "倒立 · 等大 · 实像（v = 2f）", "tag": "分界"},
+          {"title": "投影仪", "metric": "f < u < 2f", "detail": "倒立 · 放大 · 实像（v > 2f）", "tag": "近景"},
+          {"title": "放大镜", "metric": "u < f", "detail": "正立 · 放大 · 虚像（物像同侧）", "tag": "虚像"}
+        ],
+        "footerNote": "实像规律：物近像远像变大；虚像规律：物远像远像变大（仍在焦距以内）。"
+      },
+      "check": {
+        "prompt": "用照相机拍完远处的全景后，想走近拍一朵花的大特写，镜头应该？",
+        "options": ["向前伸（增大像距）", "向后缩（减小像距）", "保持不动", "拆掉透镜"],
+        "answer": "向前伸（增大像距）",
+        "explanation": "拍特写时物距变小，按“物近像远像变大”，像距必须增大，故镜头向前伸。"
+      }
+    },
+    {
+      "id": "vl.phy.refl.cmp",
+      "kp_id": "phy.kp.reflection",
+      "subject_id": "physics",
+      "kind": "comparison",
+      "title": "镜面反射 vs 漫反射对比图",
+      "subtitle": "两类反射都能看见物体，关键区别在于反射面是否平整",
+      "summary": "纠正常见误区：漫反射不是“乱反射”，同样严格遵守光的反射定律。",
+      "sort": 1,
+      "source_note": "依据八年级物理光现象核心概念整理",
+      "payload": {
+        "columns": ["对比项目", "镜面反射", "漫反射"],
+        "comparisonRows": [
+          {"aspect": "反射面", "values": ["光滑平整（镜面、静水）", "凹凸不平（书本、墙面）"], "highlight": "前提条件"},
+          {"aspect": "反射光方向", "values": ["平行入射 → 平行射出", "平行入射 → 四面八方"], "highlight": "光路区别"},
+          {"aspect": "遵循反射定律", "values": ["严格遵循", "严格遵循（绝非例外！）"], "highlight": "高频易错"},
+          {"aspect": "典型现象", "values": ["黑板反光刺眼", "各个角度都能看清黑板字"], "highlight": "生活实例"}
+        ],
+        "takeaway": "人走近平面镜时像的大小始终等于人的身高，变大的只是视角！"
+      },
+      "check": {
+        "prompt": "关于漫反射，下列说法正确的是？",
+        "options": ["漫反射不遵循光的反射定律", "教室各个角度看清字是漫反射", "只有黑板反光是漫反射", "漫反射发生在光滑镜面"],
+        "answer": "教室各个角度看清字是漫反射",
+        "explanation": "粗糙表面使反射光射向各个方向，且每一条光线在微小表面仍严格遵守光的反射定律。"
+      }
+    },
+    {
+      "id": "vl.phy.refl.proc",
+      "kp_id": "phy.kp.reflection",
+      "subject_id": "physics",
+      "kind": "processDiagram",
+      "title": "规范绘制光的反射光路四步法",
+      "subtitle": "作图题拿满分的标准流程（绝不漏画法线和箭头）",
+      "summary": "把容易扣 1 分的虚线法线、直角符号与方向箭头做成步骤清单。",
+      "sort": 2,
+      "source_note": "依据初中物理作图题评分规范整理",
+      "payload": {
+        "direction": "horizontal",
+        "steps": [
+          {"stepNo": 1, "title": "画法线", "summary": "过入射点作虚线", "detail": "垂直于镜面并标上直角符号 ∟。", "tag": "虚线"},
+          {"stepNo": 2, "title": "量入射角", "summary": "光线与法线夹角", "detail": "不是与镜面的夹角！如与镜面成 30° 则入射角为 60°。", "tag": "易错"},
+          {"stepNo": 3, "title": "画反射光线", "summary": "∠r = ∠i（实线）", "detail": "在法线另一侧作出等角反射光线。", "tag": "实线"},
+          {"stepNo": 4, "title": "标箭头", "summary": "入射指向镜面", "detail": "反射箭头离开镜面，确保光路方向完整。", "tag": "必查"}
+        ]
+      },
+      "check": {
+        "prompt": "一束光与平面镜成 30° 角斜射，它的反射角是多少度？",
+        "options": ["30°", "60°", "90°", "120°"],
+        "answer": "60°",
+        "explanation": "入射角是光线与法线的夹角 = 90° - 30° = 60°，反射角等于入射角，故也为 60°。"
+      }
+    },
+
+    {
+      "id": "vl.chem.bal.anim",
+      "kp_id": "chem.kp.balancing",
+      "subject_id": "chem",
+      "kind": "animatedLearning",
+      "title": "质量守恒微观粒子配平动画",
+      "subtitle": "用直观的彩色原子球演示 2H₂ + O₂ → 2H₂O 为什么原子数不变",
+      "summary": "化学配平的本质不是凑数字，而是让天平两边每一种原子的个数完全相等。",
+      "sort": 1,
+      "source_note": "微观粒子守恒教学示意图（原子球大小非真实比例）",
+      "payload": {
+        "animationSceneId": "particle_conservation",
+        "sliderLabel": "配平演进",
+        "sliderUnit": "",
+        "frames": [
+          {"index": 1, "label": "未配平", "t": 0.0, "caption": "H₂ + O₂ → H₂O：左边 2 个 O，右边只有 1 个 O，氧原子不守恒！", "metric": "O: 2 ≠ 1"},
+          {"index": 2, "label": "先配氧", "t": 0.35, "caption": "在 H₂O 前加系数 2：H₂ + O₂ → 2H₂O。氧平衡了，但右边变成 4 个 H。", "metric": "O: 2 = 2 | H: 2 ≠ 4"},
+          {"index": 3, "label": "再配氢", "t": 0.7, "caption": "在 H₂ 前加系数 2：2H₂ + O₂ → 2H₂O。左边 4H+2O，右边 4H+2O。", "metric": "H: 4=4, O: 2=2"},
+          {"index": 4, "label": "标条件完成", "t": 1.0, "caption": "系数为最简正整数，补充“点燃”条件与等号：2H₂ + O₂ =点燃= 2H₂O。", "metric": "质量守恒 ✓"}
+        ]
+      },
+      "check": {
+        "prompt": "配平化学方程式时，唯一允许修改的是？",
+        "options": ["化学式右下角的角标", "元素符号", "化学式前面的化学计量数", "原子种类"],
+        "answer": "化学式前面的化学计量数",
+        "explanation": "修改角标会改变物质本身（如 H₂O 变 H₂O₂），配平只能调整前面的计量数。"
+      }
+    },
+    {
+      "id": "vl.chem.bal.proc",
+      "kp_id": "chem.kp.balancing",
+      "subject_id": "chem",
+      "kind": "processDiagram",
+      "title": "化学方程式配平四步查漏流程",
+      "subtitle": "写 → 配 → 注 → 查，告别漏写条件和 ↑↓",
+      "summary": "每写一个方程式用这四步过一遍，稳拿规范分。",
+      "sort": 2,
+      "source_note": "依据九年级化学方程式书写规范整理",
+      "payload": {
+        "direction": "horizontal",
+        "steps": [
+          {"stepNo": 1, "title": "写化学式", "summary": "左反应物右生成物", "detail": "中间先写短线，确保每个化学式角标正确。", "tag": "基础"},
+          {"stepNo": 2, "title": "配计量数", "summary": "最小公倍数/奇偶法", "detail": "只改系数不动角标，最后约成最简正整数。", "tag": "守恒"},
+          {"stepNo": 3, "title": "注条件符号", "summary": "点燃/△/↑/↓", "detail": "反应物无气体而生成物有气体才标 ↑。", "tag": "易错"},
+          {"stepNo": 4, "title": "改等号复查", "summary": "逐元素点数", "detail": "左=右原子数完全相等后将短线改为等号。", "tag": "收尾"}
+        ]
+      },
+      "check": {
+        "prompt": "铁在氧气中燃烧（3Fe + 2O₂ =点燃= Fe₃O₄）中，O₂ 后面需要加 ↑ 吗？",
+        "options": ["需要，因为氧气是气体", "不需要，气体符号只标在生成物上", "需要，因为有火星", "视情况而定"],
+        "answer": "不需要，气体符号只标在生成物上",
+        "explanation": "↑ 只用于反应物中无气体、而生成物中有气体的情形，不能标在反应物上。"
+      }
+    },
+    {
+      "id": "vl.chem.per.inter",
+      "kp_id": "chem.kp.periodic",
+      "subject_id": "chem",
+      "kind": "interactiveDiagram",
+      "title": "原子核外电子层交互构建器",
+      "subtitle": "滑动原子序数 Z（1–20），实时排布 K/L/M/N 电子层",
+      "summary": "亲手“拼”出氢到钙的原子结构示意图，直观理解最外层电子数如何决定化学性质。",
+      "sort": 1,
+      "source_note": "Bohr 电子层教学示意图（非量子电子云真实形态，依据真实基态排布数据）",
+      "payload": {
+        "interactive": {
+          "sceneId": "atom_electron_builder",
+          "instructions": "拖动滑块选择 1–20 号元素（或点预设），观察各层电子分布与稳定结构提示。",
+          "defaultA": 11.0,
+          "defaultLabel": "钠原子 Na (2, 8, 1)",
+          "presets": ["O (8)", "Na (11)", "Cl (17)", "Ca (20)"]
+        }
+      },
+      "check": {
+        "prompt": "钾原子（K，Z = 19）的核外电子层排布应该是？",
+        "options": ["2, 8, 9", "2, 8, 8, 1", "2, 9, 8", "2, 8, 7, 2"],
+        "answer": "2, 8, 8, 1",
+        "explanation": "最外层电子不超过 8 个，次外层不超过 18 个，因此 K 的基态电子排布为 [2, 8, 8, 1]。"
+      }
+    },
+    {
+      "id": "vl.chem.per.scene",
+      "kp_id": "chem.kp.periodic",
+      "subject_id": "chem",
+      "kind": "annotatedIllustration",
+      "title": "实验室制取氧气装置标注图解",
+      "subtitle": "点击 4 个操作要点，牢记“查、装、定、点、收、离、熄”",
+      "summary": "将中学化学最经典的实验装置画成清晰矢量剖面，标出试管倾斜、棉花作用与防倒吸顺序。",
+      "sort": 2,
+      "source_note": "教学矢量实验装置示意图（依据九年级化学课标必做实验绘制）",
+      "payload": {
+        "sceneId": "lab_oxygen_prep",
+        "sceneCaption": "点击图中编号查看高锰酸钾加热制氧的关键操作规范。",
+        "pins": [
+          {"id": "c1", "index": 1, "x": 0.28, "y": 0.34, "title": "试管口略向下倾斜", "detail": "防止冷凝水倒流至灼热的试管底部，导致试管炸裂。", "tip": "高频问答题！"},
+          {"id": "c2", "index": 2, "x": 0.44, "y": 0.40, "title": "试管口一团棉花", "detail": "使用高锰酸钾制氧时放置，防止加热时粉末进入导管。", "tip": "用氯酸钾时不需放。"},
+          {"id": "c3", "index": 3, "x": 0.24, "y": 0.62, "title": "酒精灯外焰加热", "detail": "外焰温度最高，加热前应先均匀预热。", "tip": "严禁灯芯直接贴试管。"},
+          {"id": "c4", "index": 4, "x": 0.78, "y": 0.60, "title": "排水法收集", "detail": "实验结束时必须“先撤导管，后熄酒精灯”，防止冷水倒吸炸裂试管！", "tip": "口诀：茶庄定点收利息。"}
+        ]
+      },
+      "check": {
+        "prompt": "用排水法收集氧气实验结束时，正确的操作顺序是？",
+        "options": ["先熄灭酒精灯，后移出导管", "先移出导管，后熄灭酒精灯", "同时熄灭并拔塞", "把水槽水倒掉"],
+        "answer": "先移出导管，后熄灭酒精灯",
+        "explanation": "若先熄灭酒精灯，试管内温度骤降气压变小，水槽里的水会倒吸进热试管使其炸裂。"
+      }
+    }
+  ]
+}

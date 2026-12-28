@@ -1,7 +1,9 @@
+import AppKit
 import Foundation
 import SeptemCore
 import SeptemDesign
 import SeptemEngines
+import SwiftUI
 
 var passed = 0
 var failed = 0
@@ -355,6 +357,130 @@ runTest("Issues3To9ContentIngestion") {
     for q in store.items {
         expect(!q.stem.contains("\\text{"), "raw LaTeX in stem \(q.id)")
         expect(!q.pitfall.hasPrefix("易错：") && !q.pitfall.hasPrefix("最易错："), "duplicate pitfall prefix in \(q.id)")
+    }
+}
+
+// 12. Visual Learning Engine Gate (14 pilot KPs across all 7 subjects, all 9 visual modes)
+runTest("VisualLearningEngineTests") {
+    let store = try ContentStore(verifyChecksum: true)
+    expect(store.visualLessons.count >= 24, "expected >=24 visual lessons, got \(store.visualLessons.count)")
+
+    let allKinds = Set(VisualKind.allCases)
+    let foundKinds = Set(store.visualLessons.map(\.kind))
+    expect(foundKinds == allKinds, "missing visual kinds: \(allKinds.subtracting(foundKinds))")
+
+    let kpIds = Set(store.knowledgePoints.map(\.id))
+    var kpsBySubject: [String: Set<String>] = [:]
+    for lesson in store.visualLessons {
+        expect(kpIds.contains(lesson.kpId), "visual lesson \(lesson.id) references missing KP \(lesson.kpId)")
+        expect(!lesson.sourceNote.trimmingCharacters(in: .whitespaces).isEmpty, "visual lesson \(lesson.id) missing sourceNote")
+        if let chk = lesson.check {
+            expect(chk.options.contains(chk.answer), "visual lesson \(lesson.id) check answer not in options")
+        }
+        kpsBySubject[lesson.subjectId, default: []].insert(lesson.kpId)
+    }
+
+    for subj in SubjectID.allCases {
+        let count = kpsBySubject[subj.rawValue]?.count ?? 0
+        expect(count >= 2, "subject \(subj.rawValue) must have >=2 visual pilot KPs, got \(count)")
+    }
+    expect(store.hasVisualLessons(forKP: "phy.kp.lens"), "phy.kp.lens must have visual lessons")
+    expect(store.visualLessons(forKP: "phy.kp.lens").count == 3, "phy.kp.lens should have 3 visual lessons")
+}
+
+// Optional Retina screenshot exporter for docs/visual-learning/screenshots
+@MainActor
+func exportVisualScreenshots(to dirPath: String) throws {
+    _ = NSApplication.shared
+    let fm = FileManager.default
+    let dirURL = URL(fileURLWithPath: dirPath)
+    try fm.createDirectory(at: dirURL, withIntermediateDirectories: true)
+    let store = try ContentStore(verifyChecksum: true)
+
+    func savePNG<V: View>(_ view: V, fileName: String, width: CGFloat = 1120, height: CGFloat = 680) throws {
+        let framed = view
+            .padding(24)
+            .frame(width: width, height: height, alignment: .topLeading)
+            .background(SeptemPalette.paper)
+            .environment(\.colorScheme, .light)
+        let renderer = ImageRenderer(content: framed)
+        renderer.scale = 2.0
+        guard let nsImage = renderer.nsImage,
+              let tiff = nsImage.tiffRepresentation,
+              let rep = NSBitmapImageRep(data: tiff),
+              let png = rep.representation(using: .png, properties: [:]) else {
+            throw NSError(domain: "SeptemScreenshot", code: 1, userInfo: [NSLocalizedDescriptionKey: "Failed to render \(fileName)"])
+        }
+        let outURL = dirURL.appendingPathComponent(fileName)
+        try png.write(to: outURL)
+        print("RENDERED: \(fileName) (\(png.count) bytes)")
+    }
+
+    // 1. Before: text-only guide comparison card
+    if let kp = store.knowledgePoint(id: "phy.kp.lens"), let res = store.studyResource(forKP: "phy.kp.lens") {
+        let col = SubjectColorSet.forSubject("physics")
+        let beforeView = PaperCard(padding: 28) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text("升级前 · 纯文字阅读模式")
+                        .font(SeptemFonts.ui(12, weight: .semibold))
+                        .foregroundStyle(SeptemPalette.muted)
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(SeptemPalette.panel2).clipShape(Capsule())
+                    Spacer()
+                    Text(kp.code).font(SeptemFonts.mono(12)).foregroundStyle(SeptemPalette.muted)
+                }
+                Text(res.title).font(SeptemFonts.ui(24, weight: .semibold)).foregroundStyle(SeptemPalette.ink)
+                Text(res.payload.summary).font(SeptemFonts.ui(15)).lineSpacing(6).foregroundStyle(SeptemPalette.ink2)
+                Text(res.payload.formula).font(SeptemFonts.mono(14.5, weight: .semibold)).foregroundStyle(col.deep)
+                    .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(col.tint).clipShape(RoundedRectangle(cornerRadius: 10))
+                ForEach(res.payload.keyPoints, id: \.self) { pt in
+                    Text("• \(pt)").font(SeptemFonts.ui(14)).foregroundStyle(SeptemPalette.ink)
+                }
+                if let sec = res.payload.sections?.first {
+                    Divider()
+                    Text(sec.heading).font(SeptemFonts.ui(16, weight: .semibold)).foregroundStyle(SeptemPalette.ink)
+                    Text(sec.body).font(SeptemFonts.ui(14)).lineSpacing(6).foregroundStyle(SeptemPalette.ink2)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        try savePNG(beforeView, fileName: "01_before_text_only.png", width: 1040, height: 640)
+    }
+
+    func renderLesson(id: String, fileName: String, height: CGFloat = 680) throws {
+        guard let lesson = store.visualLessons.first(where: { $0.id == id }),
+              let kp = store.knowledgePoint(id: lesson.kpId) else {
+            throw NSError(domain: "SeptemScreenshot", code: 2, userInfo: [NSLocalizedDescriptionKey: "Missing lesson \(id)"])
+        }
+        let col = SubjectColorSet.forSubject(lesson.subjectId)
+        let allForKP = store.visualLessons(forKP: kp.id)
+        let idx = allForKP.firstIndex(where: { $0.id == id }) ?? 0
+        let deck = VisualLearningDeckView(
+            kp: kp,
+            lessons: allForKP,
+            resource: store.studyResource(forKP: kp.id),
+            elements: store.elements,
+            subjectColor: col,
+            initialIndex: idx
+        )
+        try savePNG(deck, fileName: fileName, width: 1040, height: height)
+    }
+
+    try renderLesson(id: "vl.phy.lens.anim", fileName: "02_physics_lens_animated_visual.png", height: 830)
+    try renderLesson(id: "vl.chem.bal.anim", fileName: "03_chem_particles_conservation.png", height: 830)
+    try renderLesson(id: "vl.math.pyth.inter", fileName: "04_math_pythagoras_interactive.png", height: 800)
+    try renderLesson(id: "vl.chi.poetry.scene", fileName: "05_chinese_lushan_annotated.png", height: 840)
+    try renderLesson(id: "vl.eng.write.inter", fileName: "06_english_syntax_tree.png", height: 700)
+    try renderLesson(id: "vl.his.ancient.concept", fileName: "07_history_qin_concept_map.png", height: 840)
+    try renderLesson(id: "vl.geo.climate.anim", fileName: "08_geo_water_cycle_animated.png", height: 830)
+}
+
+if let flagIdx = CommandLine.arguments.firstIndex(of: "--render-screenshots"),
+   flagIdx + 1 < CommandLine.arguments.count {
+    let targetDir = CommandLine.arguments[flagIdx + 1]
+    try MainActor.assumeIsolated {
+        try exportVisualScreenshots(to: targetDir)
     }
 }
 

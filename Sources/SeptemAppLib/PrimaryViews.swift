@@ -285,10 +285,20 @@ public struct SubjectCenterView: View {
                                     ForEach(ch.kpIds, id: \.self) { kpId in
                                         if let kp = app.content.knowledgePoint(id: kpId) {
                                             let lvl = app.masteryMap[kpId]?.level ?? 0
+                                            let hasVisual = app.content.hasVisualLessons(forKP: kpId)
                                             Button { app.openKP(kpId, mode: .guide) } label: {
                                                 HStack(spacing: 6) {
                                                     MasteryDotsView(level: lvl, color: col.main)
                                                     Text(kp.title).font(SeptemFonts.ui(12.5)).foregroundStyle(SeptemPalette.ink)
+                                                    if hasVisual {
+                                                        Text("✦ 视觉")
+                                                            .font(SeptemFonts.ui(10, weight: .semibold))
+                                                            .foregroundStyle(col.deep)
+                                                            .padding(.horizontal, 5)
+                                                            .padding(.vertical, 1.5)
+                                                            .background(col.tint)
+                                                            .clipShape(Capsule())
+                                                    }
                                                 }
                                                 .padding(.horizontal, 10).padding(.vertical, 6)
                                                 .background(SeptemPalette.paper)
@@ -318,6 +328,7 @@ public struct KnowledgeGraphView: View {
     @EnvironmentObject private var app: AppState
     public let subject: SubjectID
     @State private var filter: String = "全部"
+    @State private var viewMode: String = "图谱"
     @State private var selectedKPId: String?
 
     public init(subject: SubjectID) { self.subject = subject }
@@ -335,12 +346,20 @@ public struct KnowledgeGraphView: View {
             }
         }
         let activeKP = filtered.first { $0.id == selectedKPId } ?? filtered.first ?? kps.first
+        let relevantEdges = app.content.edges.filter { edge in
+            filtered.contains(where: { $0.id == edge.fromKP }) && filtered.contains(where: { $0.id == edge.toKP })
+        }
 
         VStack(alignment: .leading, spacing: 18) {
             HStack {
                 SubjectCapsule(title: subject.displayName, subject: col)
                 Text("知识图谱").font(SeptemFonts.ui(24, weight: .semibold))
                 Spacer()
+                SegmentedModeBar(
+                    items: [("图谱", "图谱"), ("列表", "列表")],
+                    selection: $viewMode,
+                    subject: col
+                )
                 ForEach(["全部", "未学", "薄弱", "已掌握"], id: \.self) { f in
                     FilterCapsuleButton(title: f, isSelected: filter == f, subject: col) { filter = f }
                 }
@@ -354,11 +373,18 @@ public struct KnowledgeGraphView: View {
                             ForEach(filtered) { kp in
                                 let lvl = app.masteryMap[kp.id]?.level ?? 0
                                 let active = kp.id == activeKP?.id
+                                let hasVisual = app.content.hasVisualLessons(forKP: kp.id)
                                 Button { selectedKPId = kp.id } label: {
-                                    HStack {
+                                    HStack(spacing: 6) {
                                         Text(kp.title)
                                             .font(SeptemFonts.ui(13, weight: active ? .semibold : .regular))
                                             .foregroundStyle(active ? col.deep : SeptemPalette.ink)
+                                            .lineLimit(1)
+                                        if hasVisual {
+                                            Text("✦")
+                                                .font(SeptemFonts.ui(10, weight: .bold))
+                                                .foregroundStyle(col.deep)
+                                        }
                                         Spacer()
                                         MasteryDotsView(level: lvl, color: col.main)
                                     }
@@ -373,34 +399,58 @@ public struct KnowledgeGraphView: View {
                 }
                 .frame(width: 290)
 
-                // Right node graph grid
+                // Right directed prerequisite graph OR list grid
                 PaperCard(padding: 20) {
-                    VStack(alignment: .leading, spacing: 14) {
-                        SectionLabel("先修关系与掌握度节点")
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 168), spacing: 14)], spacing: 14) {
-                            ForEach(filtered) { kp in
-                                let lvl = app.masteryMap[kp.id]?.level ?? 0
-                                let active = kp.id == activeKP?.id
-                                Button { selectedKPId = kp.id } label: {
-                                    HStack(spacing: 10) {
-                                        ProgressRingView(progress: Double(lvl) / 5.0, color: col.main, size: 30, lineWidth: 3.5)
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(kp.title).font(SeptemFonts.ui(12.5, weight: .semibold)).foregroundStyle(SeptemPalette.ink).lineLimit(1)
-                                            Text(lvl == 0 ? "未学" : (lvl <= 2 ? "薄弱 · \(lvl)/5" : "掌握 \(lvl)/5"))
-                                                .font(SeptemFonts.mono(10.5)).foregroundStyle(SeptemPalette.muted)
-                                        }
-                                        Spacer()
-                                    }
-                                    .padding(10)
-                                    .frame(height: 54)
-                                    .background(active ? col.tint : SeptemPalette.paper)
-                                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(active ? col.main : SeptemPalette.border, lineWidth: active ? 2 : 1))
-                                }
-                                .buttonStyle(.plain)
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            SectionLabel(viewMode == "图谱" ? "先修依赖有向图（共 \(relevantEdges.count) 条连线）" : "先修关系与掌握度节点")
+                            Spacer()
+                            if viewMode == "图谱" {
+                                Text("箭头方向：先修 → 进阶")
+                                    .font(SeptemFonts.ui(11.5))
+                                    .foregroundStyle(SeptemPalette.muted)
                             }
                         }
-                        Spacer()
+
+                        if viewMode == "图谱" {
+                            directedGraphCanvas(nodes: filtered, edges: relevantEdges, activeKP: activeKP, col: col)
+                        } else {
+                            ScrollView {
+                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 178), spacing: 14)], spacing: 14) {
+                                    ForEach(filtered) { kp in
+                                        let lvl = app.masteryMap[kp.id]?.level ?? 0
+                                        let active = kp.id == activeKP?.id
+                                        let hasVisual = app.content.hasVisualLessons(forKP: kp.id)
+                                        Button { selectedKPId = kp.id } label: {
+                                            HStack(spacing: 10) {
+                                                ProgressRingView(progress: Double(lvl) / 5.0, color: col.main, size: 30, lineWidth: 3.5)
+                                                VStack(alignment: .leading, spacing: 2) {
+                                                    HStack(spacing: 4) {
+                                                        Text(kp.title).font(SeptemFonts.ui(12.5, weight: .semibold)).foregroundStyle(SeptemPalette.ink).lineLimit(1)
+                                                        if hasVisual {
+                                                            Text("✦ 视觉")
+                                                                .font(SeptemFonts.ui(9.5, weight: .semibold))
+                                                                .foregroundStyle(col.deep)
+                                                                .padding(.horizontal, 4).padding(.vertical, 1)
+                                                                .background(col.tint).clipShape(Capsule())
+                                                        }
+                                                    }
+                                                    Text(lvl == 0 ? "未学" : (lvl <= 2 ? "薄弱 · \(lvl)/5" : "掌握 \(lvl)/5"))
+                                                        .font(SeptemFonts.mono(10.5)).foregroundStyle(SeptemPalette.muted)
+                                                }
+                                                Spacer()
+                                            }
+                                            .padding(10)
+                                            .frame(height: 56)
+                                            .background(active ? col.tint : SeptemPalette.paper)
+                                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(active ? col.main : SeptemPalette.border, lineWidth: active ? 2 : 1))
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -410,10 +460,20 @@ public struct KnowledgeGraphView: View {
                 let lvl = app.masteryMap[kp.id]?.level ?? 0
                 let prereqs = app.content.prerequisites(forKP: kp.id).map(\.title).joined(separator: "、")
                 let qCount = app.content.items(forKP: kp.id).count
+                let vCount = app.content.visualLessons(forKP: kp.id).count
                 PaperCard(padding: 16) {
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(kp.title).font(SeptemFonts.ui(16, weight: .semibold))
+                            HStack(spacing: 8) {
+                                Text(kp.title).font(SeptemFonts.ui(16, weight: .semibold))
+                                if vCount > 0 {
+                                    Text("✦ \(vCount) 个视觉图解")
+                                        .font(SeptemFonts.ui(11, weight: .semibold))
+                                        .foregroundStyle(col.deep)
+                                        .padding(.horizontal, 8).padding(.vertical, 2)
+                                        .background(col.tint).clipShape(Capsule())
+                                }
+                            }
                             Text("掌握度 \(lvl)/5 · 先修：\(prereqs.isEmpty ? "无" : prereqs) · 关联题目 \(qCount)")
                                 .font(SeptemFonts.ui(12.5)).foregroundStyle(SeptemPalette.muted)
                         }
@@ -426,5 +486,135 @@ public struct KnowledgeGraphView: View {
             }
         }
         .padding(32)
+    }
+
+    private func computePositions(nodes: [KnowledgePoint], edges: [KPEdge], size: CGSize) -> [String: CGPoint] {
+        guard !nodes.isEmpty else { return [:] }
+        let nodeSet = Set(nodes.map(\.id))
+        var indeg: [String: Int] = Dictionary(uniqueKeysWithValues: nodes.map { ($0.id, 0) })
+        var adj: [String: [String]] = [:]
+        for e in edges where nodeSet.contains(e.fromKP) && nodeSet.contains(e.toKP) && e.type == "prerequisite" {
+            adj[e.fromKP, default: []].append(e.toKP)
+            indeg[e.toKP, default: 0] += 1
+        }
+        var depth: [String: Int] = [:]
+        var queue = nodes.filter { (indeg[$0.id] ?? 0) == 0 }.map(\.id)
+        for id in queue { depth[id] = 0 }
+        while !queue.isEmpty {
+            let cur = queue.removeFirst()
+            for nxt in adj[cur] ?? [] {
+                depth[nxt] = max(depth[nxt] ?? 0, (depth[cur] ?? 0) + 1)
+                indeg[nxt, default: 1] -= 1
+                if indeg[nxt] == 0 { queue.append(nxt) }
+            }
+        }
+        var layers: [Int: [KnowledgePoint]] = [:]
+        for kp in nodes {
+            let d = depth[kp.id] ?? 0
+            layers[d, default: []].append(kp)
+        }
+        let sortedLayers = layers.keys.sorted()
+        let colCount = max(sortedLayers.count, 1)
+        let padX: CGFloat = 100
+        let padY: CGFloat = 46
+        let usableW = max(size.width - padX * 2, 120)
+        let usableH = max(size.height - padY * 2, 120)
+        var pos: [String: CGPoint] = [:]
+        for (cIdx, layerKey) in sortedLayers.enumerated() {
+            let items = layers[layerKey] ?? []
+            let x = colCount == 1 ? size.width * 0.5 : padX + (CGFloat(cIdx) / CGFloat(colCount - 1)) * usableW
+            for (rIdx, kp) in items.enumerated() {
+                let y = items.count == 1 ? size.height * 0.5 : padY + (CGFloat(rIdx) / CGFloat(items.count - 1)) * usableH
+                pos[kp.id] = CGPoint(x: x, y: y)
+            }
+        }
+        return pos
+    }
+
+    private func directedGraphCanvas(nodes: [KnowledgePoint], edges: [KPEdge], activeKP: KnowledgePoint?, col: SubjectColorSet) -> some View {
+        ScrollView([.horizontal, .vertical], showsIndicators: false) {
+            let canvasW: CGFloat = max(720, CGFloat(max(nodes.count, 4)) * 115)
+            let canvasH: CGFloat = max(360, CGFloat(min(max(nodes.count, 3), 6)) * 68)
+            GeometryReader { geo in
+                let positions = computePositions(nodes: nodes, edges: edges, size: geo.size)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(SeptemPalette.paper)
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(SeptemPalette.border, lineWidth: 1))
+
+                    Canvas { ctx, _ in
+                        for edge in edges {
+                            guard let p1 = positions[edge.fromKP], let p2 = positions[edge.toKP] else { continue }
+                            let dx = p2.x - p1.x
+                            let dy = p2.y - p1.y
+                            let dist = max(hypot(dx, dy), 1)
+                            let ux = dx / dist
+                            let uy = dy / dist
+                            let start = CGPoint(x: p1.x + ux * 68, y: p1.y + uy * 24)
+                            let end = CGPoint(x: p2.x - ux * 74, y: p2.y - uy * 24)
+                            let highlighted = activeKP?.id == edge.fromKP || activeKP?.id == edge.toKP
+                            var line = Path()
+                            line.move(to: start)
+                            line.addLine(to: end)
+                            ctx.stroke(
+                                line,
+                                with: .color(highlighted ? col.deep : SeptemPalette.orbitLine),
+                                style: StrokeStyle(lineWidth: highlighted ? 2.4 : 1.6, lineCap: .round)
+                            )
+                            let angle = atan2(uy, ux)
+                            let len: CGFloat = 9
+                            var head = Path()
+                            head.move(to: end)
+                            head.addLine(to: CGPoint(x: end.x - len * cos(angle - 0.42), y: end.y - len * sin(angle - 0.42)))
+                            head.addLine(to: CGPoint(x: end.x - len * cos(angle + 0.42), y: end.y - len * sin(angle + 0.42)))
+                            head.closeSubpath()
+                            ctx.fill(head, with: .color(highlighted ? col.deep : SeptemPalette.muted.opacity(0.65)))
+                        }
+                    }
+
+                    ForEach(nodes) { kp in
+                        if let pt = positions[kp.id] {
+                            let lvl = app.masteryMap[kp.id]?.level ?? 0
+                            let active = kp.id == activeKP?.id
+                            let hasVisual = app.content.hasVisualLessons(forKP: kp.id)
+                            Button { selectedKPId = kp.id } label: {
+                                HStack(spacing: 8) {
+                                    ProgressRingView(progress: Double(lvl) / 5.0, color: col.main, size: 26, lineWidth: 3)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(kp.title)
+                                            .font(SeptemFonts.ui(12, weight: .semibold))
+                                            .foregroundStyle(SeptemPalette.ink)
+                                            .lineLimit(1)
+                                        HStack(spacing: 4) {
+                                            Text(lvl == 0 ? "未学" : "\(lvl)/5")
+                                                .font(SeptemFonts.mono(10))
+                                                .foregroundStyle(SeptemPalette.muted)
+                                            if hasVisual {
+                                                Text("✦ 视觉")
+                                                    .font(SeptemFonts.ui(9.5, weight: .semibold))
+                                                    .foregroundStyle(col.deep)
+                                            }
+                                        }
+                                    }
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 7)
+                                .frame(width: 152, alignment: .leading)
+                                .background(active ? col.tint : SeptemPalette.panel)
+                                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        .stroke(active ? col.deep : SeptemPalette.border, lineWidth: active ? 2 : 1)
+                                )
+                                .shadow(color: Color.black.opacity(0.05), radius: 3, y: 1.5)
+                            }
+                            .buttonStyle(.plain)
+                            .position(pt)
+                        }
+                    }
+                }
+            }
+            .frame(width: canvasW, height: canvasH)
+        }
     }
 }

@@ -10,13 +10,14 @@ public struct MainShellView: View {
     public var body: some View {
         ZStack(alignment: .bottom) {
             HStack(spacing: 0) {
-                if app.isFocusMode {
-                    focusIconRail
-                } else {
-                    fullSidebar
+                if !app.isFullScreenFocus {
+                    if app.isFocusMode {
+                        focusIconRail
+                    } else {
+                        fullSidebar
+                    }
+                    Divider().overlay(SeptemPalette.border)
                 }
-
-                Divider().overlay(SeptemPalette.border)
 
                 ZStack {
                     SeptemPalette.paper.ignoresSafeArea()

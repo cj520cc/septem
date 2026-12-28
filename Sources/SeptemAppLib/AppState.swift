@@ -33,9 +33,13 @@ public final class AppState: ObservableObject {
         didSet {
             if route != oldValue {
                 speech.stopAllAndCleanup()
+                if !isFocusMode {
+                    isFullScreenFocus = false
+                }
             }
         }
     }
+    @Published public var isFullScreenFocus: Bool = false
     @Published public var showOnboarding: Bool = false
     @Published public var showSearchSheet: Bool = false
     @Published public var contentZoom: Double = 1.0

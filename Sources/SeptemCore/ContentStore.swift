@@ -32,6 +32,7 @@ public final class ContentStore {
     public let items: [QuizItem]
     public let flashcards: [Flashcard]
     public let unitExams: [UnitExam]
+    public let visualLessons: [VisualLesson]
     public let experiments: [ExperimentConfig]
     public let projects: [ProjectItem]
 
@@ -52,6 +53,7 @@ public final class ContentStore {
     private let kpById: [String: KnowledgePoint]
     private let itemById: [String: QuizItem]
     private let resourceByKP: [String: StudyResource]
+    private let visualLessonsByKP: [String: [VisualLesson]]
 
     public static func locateContentPackDirectory() -> URL? {
         let fm = FileManager.default
@@ -258,6 +260,35 @@ public final class ContentStore {
             )
         } ?? []
 
+        self.visualLessons = (try? db.query("SELECT * FROM visual_lessons ORDER BY kp_id ASC, sort ASC"))?.compactMap { row in
+            guard let kindRaw = row["kind"]?.stringValue,
+                  let kind = VisualKind(rawValue: kindRaw),
+                  let payloadData = row["payload_json"]?.stringValue.data(using: .utf8),
+                  let payload = try? decoder.decode(VisualPayload.self, from: payloadData) else {
+                return nil
+            }
+            let check: VisualCheckQuestion?
+            if let checkStr = row["check_json"]?.stringValue, !checkStr.isEmpty,
+               let checkData = checkStr.data(using: .utf8) {
+                check = try? decoder.decode(VisualCheckQuestion.self, from: checkData)
+            } else {
+                check = nil
+            }
+            return VisualLesson(
+                id: row["id"]?.stringValue ?? "",
+                kpId: row["kp_id"]?.stringValue ?? "",
+                subjectId: row["subject_id"]?.stringValue ?? "",
+                kind: kind,
+                title: row["title"]?.stringValue ?? "",
+                subtitle: row["subtitle"]?.stringValue ?? "",
+                summary: row["summary"]?.stringValue ?? "",
+                sort: row["sort"]?.intValue ?? 0,
+                sourceNote: row["source_note"]?.stringValue ?? "",
+                payload: payload,
+                check: check
+            )
+        } ?? []
+
         self.experiments = try db.query("SELECT * FROM experiments").map { row in
             let cfgData = (row["config_json"]?.stringValue ?? "{}").data(using: .utf8) ?? Data()
             let cfg = (try? JSONSerialization.jsonObject(with: cfgData) as? [String: Any]) ?? [:]
@@ -313,6 +344,8 @@ public final class ContentStore {
         self.kpById = Dictionary(uniqueKeysWithValues: knowledgePoints.map { ($0.id, $0) })
         self.itemById = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
         self.resourceByKP = Dictionary(uniqueKeysWithValues: resources.map { ($0.kpId, $0) })
+        self.visualLessonsByKP = Dictionary(grouping: visualLessons, by: \.kpId)
+            .mapValues { $0.sorted { $0.sort < $1.sort } }
     }
 
     public func knowledgePoint(id: String) -> KnowledgePoint? { kpById[id] }
@@ -342,6 +375,18 @@ public final class ContentStore {
 
     public func flashcard(forKP kpId: String) -> Flashcard? {
         flashcards.first { $0.kpId == kpId }
+    }
+
+    public func visualLessons(forKP kpId: String) -> [VisualLesson] {
+        visualLessonsByKP[kpId] ?? []
+    }
+
+    public func hasVisualLessons(forKP kpId: String) -> Bool {
+        !(visualLessonsByKP[kpId]?.isEmpty ?? true)
+    }
+
+    public func visualKinds(forKP kpId: String) -> [VisualKind] {
+        (visualLessonsByKP[kpId] ?? []).map(\.kind)
     }
 
     public func editions(forSubject subjectId: String) -> [TextbookEdition] {

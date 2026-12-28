@@ -1020,6 +1020,11 @@ def build():
     CREATE TABLE projects (id TEXT PRIMARY KEY, title TEXT, subject_ids TEXT, grade TEXT, semester TEXT, driving_question TEXT, tasks_json TEXT, rubric_json TEXT);
     CREATE TABLE flashcards (id TEXT PRIMARY KEY, kp_id TEXT, front TEXT, back TEXT, hint TEXT);
     CREATE TABLE unit_exams (id TEXT PRIMARY KEY, subject_id TEXT, unit_id TEXT, title TEXT, duration_min INTEGER, item_ids_json TEXT);
+    CREATE TABLE visual_lessons (
+        id TEXT PRIMARY KEY, kp_id TEXT, subject_id TEXT, kind TEXT,
+        title TEXT, subtitle TEXT, summary TEXT, sort INTEGER,
+        source_note TEXT, payload_json TEXT, check_json TEXT
+    );
     CREATE TABLE datasets (key TEXT PRIMARY KEY, payload_json TEXT);
     """)
 
@@ -1094,6 +1099,15 @@ def build():
     item_pitfalls = [(q[0], q[8]) for q in all_items]
     item_texts = [(q[0], q[4], q[5], q[6], q[7]) for q in all_items]
     extra_res_payloads = []
+    valid_visual_kinds = {
+        "mindMap", "conceptMap", "annotatedIllustration", "processDiagram",
+        "timeline", "comparison", "infographic", "animatedLearning", "interactiveDiagram"
+    }
+    subject_ids_all = {s[0] for s in SUBJECTS}
+    all_visual_lessons = []
+    visual_lesson_ids = set()
+    visual_kps_by_subject = {s[0]: set() for s in SUBJECTS}
+    visual_kinds_seen = set()
 
     if os.path.isdir(packs_dir):
         for fname in sorted(os.listdir(packs_dir)):
@@ -1166,6 +1180,30 @@ def build():
             for mp in pack.get("extra_masterpieces", []):
                 # Always append to preserve book.1..book.12 IDs!
                 all_masterpieces.append((mp["title"], mp["author"], mp["grade"], mp["summary"], mp["characters"], mp["theme"]))
+            for vl in pack.get("visual_lessons", []):
+                vl_id = vl["id"]
+                assert vl_id not in visual_lesson_ids, f"Duplicate visual lesson ID {vl_id} in {fname}"
+                assert vl["kp_id"] in kp_set, f"Visual lesson {vl_id} missing KP {vl['kp_id']}"
+                assert vl["subject_id"] in subject_ids_all, f"Visual lesson {vl_id} invalid subject {vl['subject_id']}"
+                assert vl["kind"] in valid_visual_kinds, f"Visual lesson {vl_id} invalid kind {vl['kind']}"
+                assert vl.get("source_note", "").strip(), f"Visual lesson {vl_id} missing source_note"
+                if vl.get("check"):
+                    chk = vl["check"]
+                    assert chk["answer"] in chk["options"], f"Visual lesson {vl_id} check answer not in options"
+                visual_lesson_ids.add(vl_id)
+                visual_kps_by_subject[vl["subject_id"]].add(vl["kp_id"])
+                visual_kinds_seen.add(vl["kind"])
+                all_visual_lessons.append(vl)
+                c.execute(
+                    "INSERT INTO visual_lessons VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        vl_id, vl["kp_id"], vl["subject_id"], vl["kind"],
+                        vl["title"], vl["subtitle"], vl["summary"], vl.get("sort", 1),
+                        vl["source_note"],
+                        json.dumps(vl["payload"], ensure_ascii=False),
+                        json.dumps(vl["check"], ensure_ascii=False) if vl.get("check") else "",
+                    ),
+                )
 
     # Re-check DAG acyclicity including all modular packs
     check_dag_acyclic(all_edges)
@@ -1257,6 +1295,10 @@ def build():
     assert len(PROVINCES) == 34, f"Expected 34 provinces, got {len(PROVINCES)}"
     assert len(EQUATIONS) == 20, f"Expected 20 equations, got {len(EQUATIONS)}"
     assert sum(len(syms) for _, syms in IPA_48) == 48, "Expected 48 IPA symbols"
+    assert len(all_visual_lessons) >= 24, f"Expected >=24 visual lessons, got {len(all_visual_lessons)}"
+    assert visual_kinds_seen == valid_visual_kinds, f"Missing visual kinds: {valid_visual_kinds - visual_kinds_seen}"
+    for sid, kps in visual_kps_by_subject.items():
+        assert len(kps) >= 2, f"Subject {sid} must have >=2 visual pilot KPs, got {len(kps)}"
 
     with open(DB_PATH, "rb") as f:
         sha256 = hashlib.sha256(f.read()).hexdigest()
@@ -1283,6 +1325,7 @@ def build():
             "questions": len(item_ids_all),
             "flashcards": len(all_flashcard_ids),
             "unitExams": len(all_unit_exams),
+            "visualLessons": len(all_visual_lessons),
             "experiments": len(EXPERIMENTS),
             "projects": len(all_projects),
             "poems": len(POEMS),

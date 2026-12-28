@@ -15,6 +15,7 @@ public struct ActivityHostView: View {
     @State private var practiceCompleted: Bool = false
     @State private var sessionCorrect: Int = 0
     @State private var sessionWrongIds: [String] = []
+    @State private var showDeepReading: Bool = false
 
     public init(kpId: String, initialMode: ActivityMode) {
         self.kpId = kpId
@@ -50,8 +51,26 @@ public struct ActivityHostView: View {
 
                 Spacer()
 
-                Button("返回首页") { app.route = .home }
+                HStack(spacing: 8) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            app.isFullScreenFocus.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: app.isFullScreenFocus ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                                .font(.system(size: 11))
+                            Text(app.isFullScreenFocus ? "退出全屏" : "全屏专注")
+                        }
+                    }
                     .buttonStyle(PaperSecondaryButtonStyle(compact: true))
+
+                    Button("返回首页") {
+                        app.isFullScreenFocus = false
+                        app.route = .home
+                    }
+                    .buttonStyle(PaperSecondaryButtonStyle(compact: true))
+                }
             }
             .padding(.horizontal, 28)
             .frame(height: 60)
@@ -76,96 +95,157 @@ public struct ActivityHostView: View {
 
     @ViewBuilder
     private func guideContent(kp: KnowledgePoint?, col: SubjectColorSet) -> some View {
-        if let res = app.content.studyResource(forKP: kpId) {
-            PaperCard(padding: 28) {
-                VStack(alignment: .leading, spacing: 18) {
-                    HStack {
-                        SubjectCapsule(title: kp?.code ?? "", subject: col)
-                        Text(res.title).font(SeptemFonts.ui(24, weight: .semibold))
-                        Spacer()
+        let res = app.content.studyResource(forKP: kpId)
+        let visualLessons = app.content.visualLessons(forKP: kpId)
+        if let kp {
+            VStack(alignment: .leading, spacing: 18) {
+                // Visual-first compact header
+                HStack(alignment: .center, spacing: 10) {
+                    SubjectCapsule(title: kp.code, subject: col)
+                    Text(res?.title ?? kp.title)
+                        .font(SeptemFonts.ui(22, weight: .semibold))
+                        .foregroundStyle(SeptemPalette.ink)
+                    if !visualLessons.isEmpty {
+                        HStack(spacing: 4) {
+                            Image(systemName: "sparkles").font(.system(size: 10.5, weight: .semibold))
+                            Text("✦ \(visualLessons.count) 图解")
+                                .font(SeptemFonts.ui(11.5, weight: .semibold))
+                        }
+                        .foregroundStyle(col.deep)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 3)
+                        .background(col.tint)
+                        .clipShape(Capsule())
+                    }
+                    Spacer()
+                    if let res {
                         Button("朗读") { app.speech.speak(res.payload.summary, language: "zh-CN") }
                             .buttonStyle(PaperSecondaryButtonStyle(compact: true))
                     }
-                    Text(res.payload.summary).font(SeptemFonts.ui(15.5)).lineSpacing(6).foregroundStyle(SeptemPalette.ink)
-                    Text(res.payload.formula)
-                        .font(SeptemFonts.mono(15, weight: .semibold))
-                        .foregroundStyle(col.deep)
-                        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(col.tint).clipShape(RoundedRectangle(cornerRadius: 10))
-                    VStack(alignment: .leading, spacing: 8) {
-                        SectionLabel("核心要点")
-                        ForEach(res.payload.keyPoints, id: \.self) { pt in
-                            Text("• \(pt)").font(SeptemFonts.ui(14.5)).foregroundStyle(SeptemPalette.ink)
-                        }
-                    }
-
-                    if let sections = res.payload.sections, !sections.isEmpty {
-                        Divider()
-                        VStack(alignment: .leading, spacing: 14) {
-                            ForEach(Array(sections.enumerated()), id: \.offset) { _, sec in
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(sec.heading).font(SeptemFonts.ui(16, weight: .semibold)).foregroundStyle(SeptemPalette.ink)
-                                    Text(sec.body).font(SeptemFonts.ui(14.5)).lineSpacing(6).foregroundStyle(SeptemPalette.ink2)
-                                }
-                            }
-                        }
-                    }
-
-                    if let tbl = res.payload.table, !tbl.headers.isEmpty {
-                        VStack(spacing: 0) {
-                            HStack {
-                                ForEach(tbl.headers, id: \.self) { h in
-                                    Text(h).font(SeptemFonts.ui(12.5, weight: .semibold)).foregroundStyle(SeptemPalette.muted)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                            }
-                            .padding(.horizontal, 12).padding(.vertical, 8)
-                            .background(SeptemPalette.panel2)
-                            ForEach(Array(tbl.rows.enumerated()), id: \.offset) { _, row in
-                                HStack {
-                                    ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
-                                        Text(cell).font(SeptemFonts.ui(13)).foregroundStyle(SeptemPalette.ink)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                    }
-                                }
-                                .padding(.horizontal, 12).padding(.vertical, 8)
-                                .overlay(Divider().overlay(SeptemPalette.hairline), alignment: .bottom)
-                            }
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(SeptemPalette.border, lineWidth: 1))
-                    }
-
-                    Divider()
-                    Text("例题：\(res.payload.example)").font(SeptemFonts.ui(14)).foregroundStyle(SeptemPalette.ink2)
-                    Text("易错提醒：\(res.payload.pitfall)")
-                        .font(SeptemFonts.ui(13.5)).foregroundStyle(col.deep)
-                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(col.tint).clipShape(RoundedRectangle(cornerRadius: 10))
-                    if let tip = res.payload.memoryTip, !tip.isEmpty {
-                        Text("一句话记住：\(tip)")
-                            .font(SeptemFonts.ui(14, weight: .semibold)).foregroundStyle(SeptemPalette.ink)
-                            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(SeptemPalette.panel2).clipShape(RoundedRectangle(cornerRadius: 10))
-                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(col.main.opacity(0.45), lineWidth: 1))
-                    }
-                    HStack {
-                        Spacer()
-                        Button("进入实验 / 工具") { mode = .lab }.buttonStyle(PaperSecondaryButtonStyle())
-                        Button("开始练习") { mode = .practice }.buttonStyle(SubjectPrimaryButtonStyle(subject: col))
-                    }
                 }
-            }
-        } else if let kp {
-            PaperCard(padding: 28) {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(kp.title).font(SeptemFonts.ui(24, weight: .semibold))
-                    Text("课标要求：\(kp.standardRef)").font(SeptemFonts.ui(13)).foregroundStyle(SeptemPalette.muted)
-                    Text("学习目标：\(kp.contentRequirement)").font(SeptemFonts.ui(15))
-                    Text("学业要求：\(kp.academicRequirement)").font(SeptemFonts.ui(14.5)).foregroundStyle(SeptemPalette.ink2)
-                    HStack {
-                        Spacer()
-                        Button("进入实验 / 工具") { mode = .lab }.buttonStyle(SubjectPrimaryButtonStyle(subject: col))
+
+                // Hero Visual Learning Deck (curated 9-mode lessons OR synthesized infographic fallback)
+                if !visualLessons.isEmpty || res != nil {
+                    VisualLearningDeckView(
+                        kp: kp,
+                        lessons: visualLessons,
+                        resource: res,
+                        elements: app.content.elements,
+                        subjectColor: col
+                    )
+                    .id(kp.id)
+                }
+
+                if let res {
+                    PaperCard(padding: 24) {
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text(res.payload.summary)
+                                .font(SeptemFonts.ui(15))
+                                .lineSpacing(5)
+                                .foregroundStyle(SeptemPalette.ink)
+
+                            if !res.payload.formula.isEmpty {
+                                Text(res.payload.formula)
+                                    .font(SeptemFonts.mono(14.5, weight: .semibold))
+                                    .foregroundStyle(col.deep)
+                                    .padding(13)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(col.tint)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                            }
+
+                            VStack(alignment: .leading, spacing: 7) {
+                                SectionLabel("核心要点")
+                                ForEach(res.payload.keyPoints, id: \.self) { pt in
+                                    Text("• \(pt)")
+                                        .font(SeptemFonts.ui(14))
+                                        .foregroundStyle(SeptemPalette.ink)
+                                }
+                            }
+
+                            // Collapsible deep-dive reading sections & summary table
+                            let hasSections = !(res.payload.sections ?? []).isEmpty
+                            let hasTable = !(res.payload.table?.headers ?? []).isEmpty
+                            if hasSections || hasTable {
+                                Divider()
+                                DisclosureGroup(isExpanded: $showDeepReading) {
+                                    VStack(alignment: .leading, spacing: 14) {
+                                        if let sections = res.payload.sections, !sections.isEmpty {
+                                            ForEach(Array(sections.enumerated()), id: \.offset) { _, sec in
+                                                VStack(alignment: .leading, spacing: 5) {
+                                                    Text(sec.heading).font(SeptemFonts.ui(15, weight: .semibold)).foregroundStyle(SeptemPalette.ink)
+                                                    Text(sec.body).font(SeptemFonts.ui(14)).lineSpacing(5.5).foregroundStyle(SeptemPalette.ink2)
+                                                }
+                                            }
+                                        }
+                                        if let tbl = res.payload.table, !tbl.headers.isEmpty {
+                                            VStack(spacing: 0) {
+                                                HStack {
+                                                    ForEach(tbl.headers, id: \.self) { h in
+                                                        Text(h).font(SeptemFonts.ui(12, weight: .semibold)).foregroundStyle(SeptemPalette.muted)
+                                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                                    }
+                                                }
+                                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                                .background(SeptemPalette.panel2)
+                                                ForEach(Array(tbl.rows.enumerated()), id: \.offset) { _, row in
+                                                    HStack {
+                                                        ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
+                                                            Text(cell).font(SeptemFonts.ui(12.5)).foregroundStyle(SeptemPalette.ink)
+                                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                                        }
+                                                    }
+                                                    .padding(.horizontal, 12).padding(.vertical, 8)
+                                                    .overlay(Divider().overlay(SeptemPalette.hairline), alignment: .bottom)
+                                                }
+                                            }
+                                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(SeptemPalette.border, lineWidth: 1))
+                                        }
+                                    }
+                                    .padding(.top, 10)
+                                } label: {
+                                    Text(showDeepReading ? "收起深度精读原文与速查表" : "展开深度精读原文与速查表")
+                                        .font(SeptemFonts.ui(13.5, weight: .semibold))
+                                        .foregroundStyle(col.deep)
+                                }
+                            }
+
+                            Divider()
+                            Text("例题：\(res.payload.example)")
+                                .font(SeptemFonts.ui(13.5))
+                                .foregroundStyle(SeptemPalette.ink2)
+                                .lineSpacing(4)
+                            Text("易错提醒：\(res.payload.pitfall)")
+                                .font(SeptemFonts.ui(13.5)).foregroundStyle(col.deep)
+                                .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                                .background(col.tint).clipShape(RoundedRectangle(cornerRadius: 10))
+                            if let tip = res.payload.memoryTip, !tip.isEmpty {
+                                Text("一句话记住：\(tip)")
+                                    .font(SeptemFonts.ui(13.5, weight: .semibold)).foregroundStyle(SeptemPalette.ink)
+                                    .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(SeptemPalette.panel2).clipShape(RoundedRectangle(cornerRadius: 10))
+                                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(col.main.opacity(0.45), lineWidth: 1))
+                            }
+                            HStack {
+                                Spacer()
+                                Button("进入实验 / 工具") { mode = .lab }.buttonStyle(PaperSecondaryButtonStyle())
+                                Button("开始练习") { mode = .practice }.buttonStyle(SubjectPrimaryButtonStyle(subject: col))
+                            }
+                        }
+                    }
+                } else {
+                    PaperCard(padding: 24) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("课标要求：\(kp.standardRef)").font(SeptemFonts.ui(13)).foregroundStyle(SeptemPalette.muted)
+                            Text("学习目标：\(kp.contentRequirement)").font(SeptemFonts.ui(15))
+                            Text("学业要求：\(kp.academicRequirement)").font(SeptemFonts.ui(14.5)).foregroundStyle(SeptemPalette.ink2)
+                            HStack {
+                                Spacer()
+                                Button("进入实验 / 工具") { mode = .lab }.buttonStyle(PaperSecondaryButtonStyle())
+                                Button("开始练习") { mode = .practice }.buttonStyle(SubjectPrimaryButtonStyle(subject: col))
+                            }
+                        }
                     }
                 }
             }
