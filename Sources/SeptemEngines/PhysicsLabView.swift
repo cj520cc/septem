@@ -20,12 +20,16 @@ public struct PhysicsLabView: View {
     @State private var incidence: Double = 60.0
     @State private var n1: Double = 1.0
     @State private var n2: Double = 1.333
-    // Mechanics state
+    // Mechanics & Measurement state (Ch.1 speed, Ch.6 density, Ch.9 pressure/pulley)
     @State private var depthCm: Double = 50.0
     @State private var density: Double = 1000.0
     @State private var loadN: Double = 60.0
     @State private var ropeN: Int = 2
     @State private var pullN: Double = 36.0
+    @State private var sampleMassG: Double = 89.0
+    @State private var sampleVolCm3: Double = 10.0
+    @State private var distanceM: Double = 120.0
+    @State private var elapsedS: Double = 15.0
     // Circuit state (matches samples/circuit.html: U=6V, R1=10Ω, R2=20Ω)
     @State private var voltage: Double = 6.0
     @State private var r1: Double = 10.0
@@ -316,25 +320,49 @@ public struct PhysicsLabView: View {
     private var mechanicsContent: some View {
         let p = PhysicsSolvers.liquidPressure(densityKgM3: density, depthM: depthCm / 100.0)
         let eta = PhysicsSolvers.pulleyEfficiency(loadWeight: loadN, ropeCount: ropeN, pullForce: pullN)
-        return HStack(spacing: 20) {
-            PaperCard {
-                VStack(alignment: .leading, spacing: 14) {
-                    SectionLabel("液体压强  p = ρgh")
-                    sliderRow("液体密度 ρ", value: $density, range: 700...1400, unit: "kg/m³")
-                    sliderRow("深度 h", value: $depthCm, range: 10...200, unit: "cm")
-                    Divider()
-                    readoutRow("计算压强 p", String(format: "%.0f Pa", p))
+        let rho = sampleMassG / max(sampleVolCm3, 0.1)
+        let speedMs = distanceM / max(elapsedS, 0.1)
+        return VStack(spacing: 16) {
+            HStack(spacing: 20) {
+                PaperCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionLabel("密度天平与量筒  ρ = m / V（八上·第六章）")
+                        sliderRow("质量 m", value: $sampleMassG, range: 10...300, unit: "g")
+                        sliderRow("体积 V", value: $sampleVolCm3, range: 2...100, unit: "cm³")
+                        Divider()
+                        readoutRow("密度 ρ", String(format: "%.2f g/cm³ (%.0f kg/m³)", rho, rho * 1000))
+                    }
+                }
+                PaperCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionLabel("速度与运动  v = s / t（八上·第一章）")
+                        sliderRow("路程 s", value: $distanceM, range: 10...1000, unit: "m")
+                        sliderRow("时间 t", value: $elapsedS, range: 1...120, unit: "s")
+                        Divider()
+                        readoutRow("平均速度 v", String(format: "%.2f m/s (%.1f km/h)", speedMs, speedMs * 3.6))
+                    }
                 }
             }
-            PaperCard {
-                VStack(alignment: .leading, spacing: 14) {
-                    SectionLabel("滑轮组机械效率  η = G / (nF)")
-                    sliderRow("物重 G", value: $loadN, range: 10...200, unit: "N")
-                    sliderRow("拉力 F", value: $pullN, range: 10...150, unit: "N")
-                    Stepper("承重绳股数 n = \(ropeN)", value: $ropeN, in: 1...5)
-                        .font(SeptemFonts.ui(13))
-                    Divider()
-                    readoutRow("机械效率 η", String(format: "%.1f%%", min(eta * 100, 100)))
+            HStack(spacing: 20) {
+                PaperCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionLabel("液体压强  p = ρgh（八下·第九章）")
+                        sliderRow("液体密度 ρ", value: $density, range: 700...1400, unit: "kg/m³")
+                        sliderRow("深度 h", value: $depthCm, range: 10...200, unit: "cm")
+                        Divider()
+                        readoutRow("计算压强 p", String(format: "%.0f Pa", p))
+                    }
+                }
+                PaperCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionLabel("滑轮组机械效率  η = G / (nF)（八下·第十二章）")
+                        sliderRow("物重 G", value: $loadN, range: 10...200, unit: "N")
+                        sliderRow("拉力 F", value: $pullN, range: 10...150, unit: "N")
+                        Stepper("承重绳股数 n = \(ropeN)", value: $ropeN, in: 1...5)
+                            .font(SeptemFonts.ui(13))
+                        Divider()
+                        readoutRow("机械效率 η", String(format: "%.1f%%", min(eta * 100, 100)))
+                    }
                 }
             }
         }

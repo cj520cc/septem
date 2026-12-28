@@ -21,6 +21,7 @@ public struct ChineseStudioView: View {
     public let poems: [PoemEntry]
     public let masterpieces: [MasterpieceEntry]
     public var onSpeak: ((String) -> Void)?
+    public var onOpenKP: ((String, String) -> Void)?
 
     @State private var tab: ChiTab = .poetry
     @State private var readerTab: ReaderTab = .note
@@ -35,10 +36,11 @@ public struct ChineseStudioView: View {
 
     private let chi = SubjectColorSet.forSubject("chinese")
 
-    public init(poems: [PoemEntry], masterpieces: [MasterpieceEntry], onSpeak: ((String) -> Void)? = nil) {
+    public init(poems: [PoemEntry], masterpieces: [MasterpieceEntry], onSpeak: ((String) -> Void)? = nil, onOpenKP: ((String, String) -> Void)? = nil) {
         self.poems = poems
         self.masterpieces = masterpieces
         self.onSpeak = onSpeak
+        self.onOpenKP = onOpenKP
     }
 
     public var body: some View {
@@ -243,6 +245,20 @@ public struct ChineseStudioView: View {
                         HStack(spacing: 10) {
                             ForEach(book.characters, id: \.self) { ch in
                                 SubjectCapsule(title: ch, subject: chi)
+                            }
+                        }
+                        if let onOpenKP {
+                            let targetKP: String? = book.title.contains("红星照耀中国")
+                                ? "chi.kp.redstar_lit"
+                                : (book.title.contains("红岩") ? "chi.kp.hy_author_bg" : "chi.kp.classics")
+                            if let targetKP {
+                                Divider()
+                                HStack(spacing: 10) {
+                                    Button("进入核心考点精讲") { onOpenKP(targetKP, "guide") }
+                                        .buttonStyle(SubjectPrimaryButtonStyle(subject: chi))
+                                    Button("专项刷题") { onOpenKP(targetKP, "practice") }
+                                        .buttonStyle(PaperSecondaryButtonStyle())
+                                }
                             }
                         }
                     }

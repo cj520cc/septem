@@ -8,6 +8,10 @@ echo "=== 1. Building offline content pack ==="
 python3 "$ROOT/scripts/build_content_pack.py"
 
 echo "=== 2. Building Septem (Release) ==="
+if [ -z "${SDKROOT:-}" ] && [ -d "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk" ]; then
+  export SDKROOT="/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk"
+  echo "Using SDKROOT=$SDKROOT (avoids CLT 27.3 missing SwiftUIMacros)"
+fi
 swift build -c release
 
 BIN_PATH="$(swift build -c release --show-bin-path)/Septem"

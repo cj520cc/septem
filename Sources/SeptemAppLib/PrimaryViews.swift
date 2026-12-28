@@ -232,13 +232,30 @@ public struct SubjectCenterView: View {
                     Button("知识图谱") {
                         app.route = .knowledgeGraph(subject)
                     }.buttonStyle(PaperSecondaryButtonStyle())
-                    Button("单元测评") {
-                        if let uExam = app.content.unitExams(forSubject: subject.rawValue).first {
-                            app.route = .exam(subjectId: subject.rawValue, title: uExam.title, unitExamId: uExam.id)
-                        } else {
-                            app.route = .exam(subjectId: subject.rawValue, title: "\(subject.displayName) · 阶段测评", unitExamId: nil)
+                    let subjExams = app.content.unitExams(forSubject: subject.rawValue)
+                    if subjExams.count > 1 {
+                        Menu("单元测评（\(subjExams.count)）") {
+                            ForEach(subjExams) { ue in
+                                Button(ue.title) {
+                                    app.route = .exam(subjectId: subject.rawValue, title: ue.title, unitExamId: ue.id)
+                                }
+                            }
                         }
-                    }.buttonStyle(PaperSecondaryButtonStyle())
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(SeptemPalette.panel)
+                        .clipShape(RoundedRectangle(cornerRadius: SeptemRadius.button))
+                        .overlay(RoundedRectangle(cornerRadius: SeptemRadius.button).stroke(SeptemPalette.border, lineWidth: 1))
+                    } else {
+                        Button("单元测评") {
+                            if let uExam = subjExams.first {
+                                app.route = .exam(subjectId: subject.rawValue, title: uExam.title, unitExamId: uExam.id)
+                            } else {
+                                app.route = .exam(subjectId: subject.rawValue, title: "\(subject.displayName) · 阶段测评", unitExamId: nil)
+                            }
+                        }.buttonStyle(PaperSecondaryButtonStyle())
+                    }
                     Button("导出本学科备份") {
                         app.exportSubjectBackupWithPanel(subjectId: subject.rawValue)
                     }.buttonStyle(PaperSecondaryButtonStyle())
@@ -256,6 +273,13 @@ public struct SubjectCenterView: View {
                                     Text(ch.title)
                                         .font(SeptemFonts.ui(15.5, weight: .semibold)).foregroundStyle(SeptemPalette.ink)
                                     Spacer()
+                                    if let unitId = ch.kpIds.first.flatMap({ app.content.knowledgePoint(id: $0)?.unitId }),
+                                       let chExam = app.content.unitExams(forSubject: subject.rawValue).first(where: { $0.unitId == unitId }) {
+                                        Button("单元测") {
+                                            app.route = .exam(subjectId: subject.rawValue, title: chExam.title, unitExamId: chExam.id)
+                                        }
+                                        .buttonStyle(PaperSecondaryButtonStyle(compact: true))
+                                    }
                                 }
                                 HStack(spacing: 8) {
                                     ForEach(ch.kpIds, id: \.self) { kpId in

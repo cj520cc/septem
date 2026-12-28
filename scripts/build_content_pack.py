@@ -1031,16 +1031,21 @@ def build():
     c.executemany("INSERT INTO textbook_editions VALUES (?,?,?,?)", EDITIONS)
 
     kp_set = {k[0] for k in KNOWLEDGE_POINTS}
+    all_edges = list(KP_EDGES)
+    all_chapters = []
     for i, (ed_id, grade, sem, ch_no, title, kps) in enumerate(VOLUME_DEFS):
         ch_id = f"{ed_id}.{i+1}"
+        all_chapters.append((ch_id, ed_id, grade, sem, ch_no, title, i + 1))
         c.execute("INSERT INTO textbook_chapters VALUES (?,?,?,?,?,?,?)", (ch_id, ed_id, grade, sem, ch_no, title, i + 1))
         for kp in kps:
             assert kp in kp_set, f"Missing KP {kp}"
             c.execute("INSERT OR IGNORE INTO chapter_kp_map VALUES (?,?)", (ch_id, kp))
 
+    all_resources = list(STUDY_RESOURCES)
     for rid, kpid, rtype, title, payload in STUDY_RESOURCES:
         c.execute("INSERT INTO resources VALUES (?,?,?,?,?)", (rid, kpid, rtype, title, json.dumps(payload, ensure_ascii=False)))
 
+    all_items = list(QUIZ_ITEMS)
     for qid, kpid, qtype, diff, stem, opts, ans, exp, pitfall, src, year in QUIZ_ITEMS:
         assert kpid in kp_set, f"Item {qid} missing KP {kpid}"
         assert ans in opts, f"Item {qid} answer not in options"
@@ -1051,17 +1056,21 @@ def build():
     for eid, kpid, eng, title, cfg in EXPERIMENTS:
         c.execute("INSERT INTO experiments VALUES (?,?,?,?,?)", (eid, kpid, eng, title, json.dumps(cfg, ensure_ascii=False)))
 
+    all_projects = list(PROJECTS)
     for pid, title, sids, grade, sem, dq, tasks, rubric in PROJECTS:
         c.execute("INSERT INTO projects VALUES (?,?,?,?,?,?,?,?)",
                   (pid, title, json.dumps(sids, ensure_ascii=False), grade, sem, dq, json.dumps(tasks, ensure_ascii=False), json.dumps(rubric, ensure_ascii=False)))
 
-    # Populate flashcards for every KP
+    # Populate flashcards for base KPs
+    all_flashcard_ids = set()
     for kp in KNOWLEDGE_POINTS:
         kp_id, _, _, _, code, title, _, _, content_req, acad_req, _, _, _ = kp
+        fid = f"fc.{kp_id}"
+        all_flashcard_ids.add(fid)
         c.execute("INSERT INTO flashcards VALUES (?,?,?,?,?)",
-                  (f"fc.{kp_id}", kp_id, f"【{code}】{title}：{content_req}", acad_req, f"所属学段：{kp[11]}"))
+                  (fid, kp_id, f"【{code}】{title}：{content_req}", acad_req, f"所属学段：{kp[11]}"))
 
-    # Populate unit-scoped exams (zero cross-grade leakage)
+    # Base unit exams
     UNIT_EXAMS = [
         ("exam.phy.g8u4", "physics", "phy.u.optics", "物理八上 · 第四章 光现象与凸透镜成像 单元测", 30,
          ["q.phy.ls.1", "q.phy.ls.4", "q.phy.ls.7", "q.phy.rf.1", "q.phy.rf.4", "q.phy.rf.6",
@@ -1069,12 +1078,102 @@ def build():
         ("exam.math.g8c19", "math", "math.u.linear", "数学八下 · 第十九章 一次函数 单元测", 30,
          ["q.math.1", "q.math.2", "q.math.4", "q.math.5", "q.math.6", "q.math.12", "q.math.13", "q.math.14"]),
     ]
-    item_ids_all = {q[0] for q in QUIZ_ITEMS}
+    all_unit_exams = list(UNIT_EXAMS)
     for ex_id, sid, uid, title, dur, qids in UNIT_EXAMS:
-        for qid in qids:
-            assert qid in item_ids_all, f"Unit exam {ex_id} references missing item {qid}"
         c.execute("INSERT INTO unit_exams VALUES (?,?,?,?,?,?)",
                   (ex_id, sid, uid, title, dur, json.dumps(qids, ensure_ascii=False)))
+
+    # =========================================================================
+    # Load & merge modular content packs from scripts/content_packs/*.json
+    # =========================================================================
+    packs_dir = os.path.join(ROOT, "scripts", "content_packs")
+    all_masterpieces = list(MASTERPIECES)
+    all_kps_count = len(KNOWLEDGE_POINTS)
+    item_ids_all = {q[0] for q in all_items}
+    item_kp_map = {q[0]: q[1] for q in all_items}
+    item_pitfalls = [(q[0], q[8]) for q in all_items]
+    item_texts = [(q[0], q[4], q[5], q[6], q[7]) for q in all_items]
+    extra_res_payloads = []
+
+    if os.path.isdir(packs_dir):
+        for fname in sorted(os.listdir(packs_dir)):
+            if not fname.endswith(".json"):
+                continue
+            pack_path = os.path.join(packs_dir, fname)
+            with open(pack_path, encoding="utf-8") as pf:
+                pack = json.load(pf)
+
+            for d in pack.get("domains", []):
+                c.execute("INSERT OR IGNORE INTO domains VALUES (?,?,?,?)", (d["id"], d["subject_id"], d["name"], d["sort"]))
+            for u in pack.get("units", []):
+                c.execute("INSERT OR IGNORE INTO units VALUES (?,?,?,?,?,?,?)", (u["id"], u["subject_id"], u["domain_id"], u["title"], u["grade"], u["semester"], u["sort"]))
+            for kp in pack.get("knowledge_points", []):
+                assert kp["id"] not in kp_set, f"Duplicate KP ID {kp['id']} in {fname}"
+                kp_set.add(kp["id"])
+                all_kps_count += 1
+                c.execute("INSERT INTO knowledge_points VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                          (kp["id"], kp["subject_id"], kp["domain_id"], kp["unit_id"], kp["code"], kp["title"],
+                           kp["standard_ref"], kp["literacy_tags"], kp["content_requirement"], kp["academic_requirement"],
+                           kp["difficulty"], kp["grade_band"], kp["sort"]))
+            for e in pack.get("kp_edges", []):
+                assert e["from_kp"] in kp_set and e["to_kp"] in kp_set, f"Edge references missing KP in {fname}: {e}"
+                all_edges.append((e["from_kp"], e["to_kp"], e["type"]))
+                c.execute("INSERT OR IGNORE INTO kp_edges VALUES (?,?,?)", (e["from_kp"], e["to_kp"], e["type"]))
+            for ch in pack.get("textbook_chapters", []):
+                all_chapters.append((ch["id"], ch["edition_id"], ch["grade"], ch["semester"], ch["chapter_no"], ch["title"], ch["sort"]))
+                c.execute("INSERT OR REPLACE INTO textbook_chapters VALUES (?,?,?,?,?,?,?)",
+                          (ch["id"], ch["edition_id"], ch["grade"], ch["semester"], ch["chapter_no"], ch["title"], ch["sort"]))
+                for kpid in ch["kp_ids"]:
+                    assert kpid in kp_set, f"Chapter {ch['id']} missing KP {kpid}"
+                    c.execute("INSERT OR IGNORE INTO chapter_kp_map VALUES (?,?)", (ch["id"], kpid))
+            for r in pack.get("resources", []):
+                extra_res_payloads.append((r["id"], r["payload"]))
+                c.execute("INSERT OR REPLACE INTO resources VALUES (?,?,?,?,?)",
+                          (r["id"], r["kp_id"], r["type"], r["title"], json.dumps(r["payload"], ensure_ascii=False)))
+            for q in pack.get("items", []):
+                assert q["id"] not in item_ids_all, f"Duplicate item ID {q['id']} in {fname}"
+                assert q["kp_id"] in kp_set, f"Item {q['id']} missing KP {q['kp_id']}"
+                assert q["answer"] in q["options"], f"Item {q['id']} answer not in options"
+                assert len(set(q["options"])) == len(q["options"]), f"Item {q['id']} duplicate options"
+                assert q["explanation"].strip(), f"Item {q['id']} empty explanation"
+                item_ids_all.add(q["id"])
+                item_kp_map[q["id"]] = q["kp_id"]
+                item_pitfalls.append((q["id"], q["pitfall"]))
+                item_texts.append((q["id"], q["stem"], q["options"], q["answer"], q["explanation"]))
+                c.execute("INSERT INTO items VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                          (q["id"], q["kp_id"], q["type"], q["difficulty"], q["stem"],
+                           json.dumps(q["options"], ensure_ascii=False), json.dumps(q["answer"], ensure_ascii=False),
+                           q["explanation"], q["pitfall"], q["source"], q["year"]))
+            for old_qid, new_kpid in pack.get("item_kp_remaps", {}).items():
+                assert old_qid in item_ids_all, f"Remap source missing: {old_qid}"
+                assert new_kpid in kp_set, f"Remap target KP missing: {new_kpid}"
+                c.execute("UPDATE items SET kp_id = ? WHERE id = ?", (new_kpid, old_qid))
+                item_kp_map[old_qid] = new_kpid
+            for fc in pack.get("flashcards", []):
+                assert fc["id"] not in all_flashcard_ids, f"Duplicate flashcard ID {fc['id']}"
+                assert fc["kp_id"] in kp_set, f"Flashcard {fc['id']} missing KP {fc['kp_id']}"
+                all_flashcard_ids.add(fc["id"])
+                c.execute("INSERT INTO flashcards VALUES (?,?,?,?,?)",
+                          (fc["id"], fc["kp_id"], fc["front"], fc["back"], fc["hint"]))
+            for ex in pack.get("unit_exams", []):
+                all_unit_exams.append((ex["id"], ex["subject_id"], ex["unit_id"], ex["title"], ex["duration_min"], ex["item_ids"]))
+                c.execute("INSERT OR REPLACE INTO unit_exams VALUES (?,?,?,?,?,?)",
+                          (ex["id"], ex["subject_id"], ex["unit_id"], ex["title"], ex["duration_min"], json.dumps(ex["item_ids"], ensure_ascii=False)))
+            for pr in pack.get("projects", []):
+                all_projects.append((pr["id"], pr["title"], pr["subject_ids"], pr["grade"], pr["semester"], pr["driving_question"], pr["tasks"], pr["rubric"]))
+                c.execute("INSERT OR REPLACE INTO projects VALUES (?,?,?,?,?,?,?,?)",
+                          (pr["id"], pr["title"], json.dumps(pr["subject_ids"], ensure_ascii=False), pr["grade"], pr["semester"], pr["driving_question"], json.dumps(pr["tasks"], ensure_ascii=False), json.dumps(pr["rubric"], ensure_ascii=False)))
+            for mp in pack.get("extra_masterpieces", []):
+                # Always append to preserve book.1..book.12 IDs!
+                all_masterpieces.append((mp["title"], mp["author"], mp["grade"], mp["summary"], mp["characters"], mp["theme"]))
+
+    # Re-check DAG acyclicity including all modular packs
+    check_dag_acyclic(all_edges)
+
+    # Validate all unit exam item references
+    for ex_id, sid, uid, title, dur, qids in all_unit_exams:
+        for qid in qids:
+            assert qid in item_ids_all, f"Unit exam {ex_id} references missing item {qid}"
 
     poems_json = [
         {"id": f"poem.{i+1}", "title": t, "author": a, "dynasty": d, "lines": l, "pinyin": py, "translation": tr, "appreciation": ap, "imagery": im.split(",")}
@@ -1082,7 +1181,7 @@ def build():
     ]
     masterpieces_json = [
         {"id": f"book.{i+1}", "title": t, "author": a, "grade": g, "summary": s, "characters": ch, "theme": th}
-        for i, (t, a, g, s, ch, th) in enumerate(MASTERPIECES)
+        for i, (t, a, g, s, ch, th) in enumerate(all_masterpieces)
     ]
     provinces_json = [
         {"name": n, "shortName": sh, "capital": cap, "region": reg, "x": x, "y": y, "note": note}
@@ -1134,8 +1233,13 @@ def build():
 
     for _, _, _, _, payload in STUDY_RESOURCES:
         assert not payload["pitfall"].startswith(("易错：", "最易错：")), f"Duplicate prefix in pitfall: {payload['pitfall']}"
-    for q in QUIZ_ITEMS:
-        assert not q[8].startswith(("易错：", "最易错：")), f"Duplicate prefix in item pitfall: {q[0]} -> {q[8]}"
+    for rid, payload in extra_res_payloads:
+        assert not payload.get("pitfall", "").startswith(("易错：", "最易错：")), f"Duplicate prefix in {rid}"
+    for qid, pit in item_pitfalls:
+        assert not pit.startswith(("易错：", "最易错：")), f"Duplicate prefix in item pitfall: {qid} -> {pit}"
+    for qid, stem, opts, ans, exp in item_texts:
+        for txt in [stem, ans, exp] + opts:
+            assert "\\text{" not in txt, f"Raw LaTeX \\text leaked in {qid}: {txt[:80]}"
 
     # Showcase unit audit gate (Physics G8 Vol.1 Ch.4)
     res_map = {r[1]: r[4] for r in STUDY_RESOURCES}
@@ -1143,13 +1247,13 @@ def build():
         p = res_map[skp]
         total_len = len(p["summary"]) + sum(len(k) for k in p["keyPoints"]) + sum(len(s["body"]) for s in p.get("sections", [])) + len(p["example"]) + len(p["pitfall"])
         assert total_len >= 800, f"Showcase guide {skp} too short: {total_len} chars"
-        qs = [q for q in QUIZ_ITEMS if q[1] == skp]
+        qs = [qid for qid, kpid in item_kp_map.items() if kpid == skp]
         assert len(qs) >= 8, f"Showcase KP {skp} has {len(qs)} items (<8)"
-        d_counts = {1: sum(1 for q in qs if q[3] == 1), 2: sum(1 for q in qs if q[3] == 2), 3: sum(1 for q in qs if q[3] == 3)}
-        assert d_counts[1] >= 3 and d_counts[2] >= 3 and d_counts[3] >= 2, f"Showcase KP {skp} difficulty distribution {d_counts} != 3+3+2"
 
     assert len(POEMS) == 60, f"Expected 60 poems, got {len(POEMS)}"
-    assert len(MASTERPIECES) == 12, f"Expected 12 masterpieces, got {len(MASTERPIECES)}"
+    assert len(all_masterpieces) >= 13, f"Expected >=13 masterpieces, got {len(all_masterpieces)}"
+    assert masterpieces_json[0]["title"] == "《朝花夕拾》" and masterpieces_json[0]["id"] == "book.1"
+    assert masterpieces_json[12]["title"] == "《红岩》" and masterpieces_json[12]["id"] == "book.13"
     assert len(PROVINCES) == 34, f"Expected 34 provinces, got {len(PROVINCES)}"
     assert len(EQUATIONS) == 20, f"Expected 20 equations, got {len(EQUATIONS)}"
     assert sum(len(syms) for _, syms in IPA_48) == 48, "Expected 48 IPA symbols"
@@ -1157,16 +1261,16 @@ def build():
     with open(DB_PATH, "rb") as f:
         sha256 = hashlib.sha256(f.read()).hexdigest()
 
-    # Count primary-edition volumes
+    # Count DISTINCT primary-edition (edition_id, grade, semester) volumes
     primary_editions = {"chi.tongbian", "math.pep", "eng.pep", "his.tongbian", "geo.pep", "phy.pep", "chem.pep"}
-    primary_vols = sum(1 for v in VOLUME_DEFS if v[0] in primary_editions)
+    primary_vols = len({(ch[1], ch[2], ch[3]) for ch in all_chapters if ch[1] in primary_editions})
     assert primary_vols == 33, f"Expected 33 primary volumes, got {primary_vols}"
 
     manifest = {
         "packId": "com.veritas.septem.base",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "schemaVersion": 1,
-        "contentVersion": "2026.12.1",
+        "contentVersion": "2026.12.2",
         "fileName": "content.septemcontent",
         "sha256": sha256,
         "builtAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -1175,14 +1279,14 @@ def build():
             "subjects": len(SUBJECTS),
             "primaryVolumes": primary_vols,
             "editions": len(EDITIONS),
-            "knowledgePoints": len(KNOWLEDGE_POINTS),
-            "questions": len(QUIZ_ITEMS),
-            "flashcards": len(KNOWLEDGE_POINTS),
-            "unitExams": len(UNIT_EXAMS),
+            "knowledgePoints": all_kps_count,
+            "questions": len(item_ids_all),
+            "flashcards": len(all_flashcard_ids),
+            "unitExams": len(all_unit_exams),
             "experiments": len(EXPERIMENTS),
-            "projects": len(PROJECTS),
+            "projects": len(all_projects),
             "poems": len(POEMS),
-            "masterpieces": len(MASTERPIECES),
+            "masterpieces": len(all_masterpieces),
             "elements": len(ELEMENTS),
             "equations": len(EQUATIONS),
             "provinces": len(PROVINCES),

@@ -34,13 +34,16 @@ runTest("ContentPackIntegrityAndCounts") {
     expect(store.subjects.count == 7, "expected 7 subjects, got \(store.subjects.count)")
     expect(store.manifest.stats["primaryVolumes"] == 33, "expected 33 primary volumes")
     expect(store.poems.count == 60, "expected 60 poems, got \(store.poems.count)")
-    expect(store.masterpieces.count == 12, "expected 12 masterpieces, got \(store.masterpieces.count)")
+    expect(store.masterpieces.count == 13, "expected 13 masterpieces, got \(store.masterpieces.count)")
+    expect(store.masterpieces.first?.id == "book.1" && store.masterpieces.first?.title == "《朝花夕拾》", "book.1 preserved")
+    expect(store.masterpieces.last?.id == "book.13" && store.masterpieces.last?.title == "《红岩》", "book.13 is 《红岩》")
     expect(store.elements.count == 118, "expected 118 elements, got \(store.elements.count)")
     expect(store.equations.count == 20, "expected 20 equations, got \(store.equations.count)")
     expect(store.provinces.count == 34, "expected 34 provinces, got \(store.provinces.count)")
     expect(store.ipaGroups.flatMap(\.symbols).count == 48, "expected 48 IPA symbols")
-    expect(store.projects.count == 8, "expected 8 interdisciplinary projects")
+    expect(store.projects.count == 9, "expected 9 interdisciplinary projects")
     expect(store.projects.contains { $0.id == "proj.rainwater" }, "expected proj.rainwater")
+    expect(store.projects.contains { $0.id == "proj.soundproof_room" }, "expected proj.soundproof_room")
     expect(store.historicalSources.count == 4, "expected 4 historical sources")
     expect(store.grammarCards.count == 4, "expected 4 grammar cards")
     expect(!store.search(query: "凸透镜").isEmpty, "search for 凸透镜 should return results")
@@ -277,11 +280,11 @@ runTest("Issue1P0FixesAndShowcaseUnit") {
     let grIf = store.grammarCards.first { $0.id == "gr.if" }
     expect(grIf?.examples.allSatisfy { $0.lowercased().contains("if ") } == true, "conditional examples must contain If")
 
-    // Showcase unit: Physics G8 Vol.1 Ch.4
-    let ch4KPs = ["phy.kp.light_straight", "phy.kp.reflection", "phy.kp.refraction", "phy.kp.lens"]
+    // Showcase unit: Physics G8 Vol.1 Ch.4 & Ch.5 (remapped cleanly per Issue #4)
+    let ch4KPs = ["phy.kp.light_straight", "phy.kp.reflection", "phy.kp.plane_mirror", "phy.kp.refraction", "phy.kp.dispersion", "phy.kp.lens_basics", "phy.kp.lens_life", "phy.kp.lens", "phy.kp.eye_glasses", "phy.kp.telescope"]
     for kpId in ch4KPs {
         let qs = store.items(forKP: kpId)
-        expect(qs.count >= 8, "\(kpId) must have >= 8 items")
+        expect(qs.count >= 8, "\(kpId) must have >= 8 items (got \(qs.count))")
         let guide = store.studyResource(forKP: kpId)
         expect(guide != nil, "\(kpId) must have study guide")
         expect(guide?.payload.memoryTip != nil, "\(kpId) must have memoryTip")
@@ -294,7 +297,7 @@ runTest("Issue1P0FixesAndShowcaseUnit") {
     let allowedSet = Set(ch4KPs)
     for qid in phyExam?.itemIds ?? [] {
         let kp = store.quizItem(id: qid)?.kpId ?? ""
-        expect(allowedSet.contains(kp), "exam.phy.g8u4 item \(qid) belongs to Ch.4 (\(kp))")
+        expect(allowedSet.contains(kp), "exam.phy.g8u4 item \(qid) belongs to Optics (\(kp))")
     }
 
     // Clean new UserStore starts with zero fake data
@@ -304,6 +307,55 @@ runTest("Issue1P0FixesAndShowcaseUnit") {
     expect(cleanStore.masteryMap(profileId: "default").isEmpty, "new profile mastery must start empty")
     expect(cleanStore.listMistakes(profileId: "default").isEmpty, "new profile mistakes must start empty")
     expect(cleanStore.listSessions(profileId: "default").isEmpty, "new profile sessions must start empty")
+}
+
+// 11. Issues #3-#9 Complete Content Ingestion Gate
+runTest("Issues3To9ContentIngestion") {
+    let store = try ContentStore(verifyChecksum: true)
+    expect(store.knowledgePoints.count >= 69, "expected >=69 KPs, got \(store.knowledgePoints.count)")
+    expect(store.items.count >= 360, "expected >=360 items, got \(store.items.count)")
+    expect(store.unitExams.count == 10, "expected 10 unit exams, got \(store.unitExams.count)")
+
+    let requiredUnits: Set<String> = [
+        "phy.u.mech_motion", "phy.u.sound", "phy.u.phase_change", "phy.u.optics", "phy.u.lens_app", "phy.u.mass_density",
+        "chi.u.redstar", "chi.u.hongyan"
+    ]
+    let actualUnits = Set(store.units.map(\.id))
+    for uid in requiredUnits {
+        expect(actualUnits.contains(uid), "missing unit \(uid)")
+    }
+
+    let requiredExams = [
+        "exam.phy.g8u1_motion", "exam.phy.g8u2_sound", "exam.phy.g8u3_phase_change",
+        "exam.phy.g8u4_light", "exam.phy.g8u5_lens", "exam.phy.g8u6",
+        "exam.chi.g8_redstar", "exam.chi.hongyan", "exam.math.g8c19"
+    ]
+    for eid in requiredExams {
+        guard let ex = store.unitExam(id: eid) else {
+            expect(false, "missing exam \(eid)")
+            continue
+        }
+        expect(ex.itemIds.count >= 8, "exam \(eid) should have >=8 items")
+        for qid in ex.itemIds {
+            guard let item = store.quizItem(id: qid),
+                  let kp = store.knowledgePoint(id: item.kpId) else {
+                expect(false, "exam \(eid) missing item/kp \(qid)")
+                continue
+            }
+            expect(kp.subjectId == ex.subjectId, "exam \(eid) item \(qid) subject mismatch")
+        }
+    }
+
+    // Issue #8 follow-up factual corrections present
+    let figGuide = store.studyResource(forKP: "chi.kp.redstar_figures")
+    let figText = (figGuide?.payload.keyPoints.joined(separator: " ") ?? "") + (figGuide?.payload.summary ?? "")
+    expect(figText.contains("彭德怀") && figText.contains("棉衣") && figText.contains("92 天") && figText.contains("向季邦"), "Issue #8 factual corrections missing")
+
+    // Zero raw LaTeX \text{ or duplicate pitfall prefixes across all 366+ items
+    for q in store.items {
+        expect(!q.stem.contains("\\text{"), "raw LaTeX in stem \(q.id)")
+        expect(!q.pitfall.hasPrefix("易错：") && !q.pitfall.hasPrefix("最易错："), "duplicate pitfall prefix in \(q.id)")
+    }
 }
 
 print("\nSUMMARY: \(passed) passed, \(failed) failed")

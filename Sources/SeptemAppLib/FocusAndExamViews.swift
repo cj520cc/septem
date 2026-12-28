@@ -194,9 +194,14 @@ public struct ActivityHostView: View {
         case "chem":
             ChemLabView(equations: app.content.equations, elements: app.content.elements, molecules: app.content.molecules)
         case "chinese":
-            ChineseStudioView(poems: app.content.poems, masterpieces: app.content.masterpieces, onSpeak: { text in
-                app.speech.speak(text, language: "zh-CN")
-            })
+            ChineseStudioView(
+                poems: app.content.poems,
+                masterpieces: app.content.masterpieces,
+                onSpeak: { text in app.speech.speak(text, language: "zh-CN") },
+                onOpenKP: { targetKP, targetMode in
+                    app.openKP(targetKP, mode: targetMode == "practice" ? .practice : .guide)
+                }
+            )
         case "english":
             EnglishLabView(sentences: app.content.shadowSentences, vocab: app.content.vocab, ipaGroups: app.content.ipaGroups, grammarCards: app.content.grammarCards, speech: app.speech)
         case "history":
@@ -237,7 +242,9 @@ public struct ActivityHostView: View {
                             Button("查看错题本") { app.route = .wrongAnswers }
                                 .buttonStyle(PaperSecondaryButtonStyle())
                         }
-                        if let uExam = app.content.unitExams(forSubject: subjectId).first {
+                        let kpUnitId = app.content.knowledgePoint(id: kpId)?.unitId
+                        let matchedExam = app.content.unitExams.first(where: { $0.unitId == kpUnitId }) ?? app.content.unitExams(forSubject: subjectId).first
+                        if let uExam = matchedExam {
                             Button("进入单元测") {
                                 app.route = .exam(subjectId: subjectId, title: uExam.title, unitExamId: uExam.id)
                             }.buttonStyle(SubjectPrimaryButtonStyle(subject: col))
@@ -249,11 +256,12 @@ public struct ActivityHostView: View {
                 }
             }
         } else {
-            let item = pool[practiceIdx]
+            let safeIdx = min(max(practiceIdx, 0), pool.count - 1)
+            let item = pool[safeIdx]
             PaperCard(padding: 26) {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack {
-                        Text("第 \(practiceIdx % pool.count + 1) / \(pool.count) 题").font(SeptemFonts.mono(13, weight: .semibold)).foregroundStyle(SeptemPalette.muted)
+                        Text("第 \(safeIdx + 1) / \(pool.count) 题").font(SeptemFonts.mono(13, weight: .semibold)).foregroundStyle(SeptemPalette.muted)
                         SubjectCapsule(title: item.typeLabel, subject: col)
                         Spacer()
                     }
