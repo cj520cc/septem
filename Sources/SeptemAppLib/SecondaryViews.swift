@@ -1,5 +1,6 @@
 import SeptemCore
 import SeptemDesign
+import SeptemEngines
 import SwiftUI
 
 // MARK: - WrongAnswersView (matches samples/wrong-answers.html)
@@ -150,6 +151,7 @@ public struct WrongAnswersView: View {
 public struct ReviewView: View {
     @EnvironmentObject private var app: AppState
     @State private var showAnswer: Bool = false
+    @State private var showVisualInReview: Bool = true
     @State private var selectedKPId: String?
 
     public init() {}
@@ -193,7 +195,14 @@ public struct ReviewView: View {
                                             HStack(spacing: 8) {
                                                 Circle().fill(rcol.main).frame(width: 8, height: 8)
                                                 VStack(alignment: .leading, spacing: 2) {
-                                                    Text(rkp.title).font(SeptemFonts.ui(13, weight: isSel ? .semibold : .regular)).foregroundStyle(SeptemPalette.ink).lineLimit(1)
+                                                    HStack(spacing: 4) {
+                                                        Text(rkp.title).font(SeptemFonts.ui(13, weight: isSel ? .semibold : .regular)).foregroundStyle(SeptemPalette.ink).lineLimit(1)
+                                                        if app.content.hasVisualLessons(forKP: rkp.id) {
+                                                            Text("✦")
+                                                                .font(SeptemFonts.ui(10, weight: .bold))
+                                                                .foregroundStyle(rcol.deep)
+                                                        }
+                                                    }
                                                     Text("\(SubjectID(rawValue: rkp.subjectId)?.displayName ?? "") · 卡片 · 3 分钟")
                                                         .font(SeptemFonts.ui(11)).foregroundStyle(SeptemPalette.muted)
                                                 }
@@ -212,61 +221,87 @@ public struct ReviewView: View {
                     .frame(width: 280)
 
                     // Right review card
-                    PaperCard(padding: 28) {
-                        VStack(alignment: .leading, spacing: 18) {
-                            HStack {
-                                SubjectCapsule(title: "\(subName) · 卡片 · \(kp.code)", subject: col)
-                                Spacer()
-                                Text("第 \(activeIdx + 1) / \(due.count) 项 · EF \(String(format: "%.2f", current.easeFactor))")
-                                    .font(SeptemFonts.mono(12)).foregroundStyle(SeptemPalette.muted)
-                            }
-
-                            Text(kp.title).font(SeptemFonts.ui(26, weight: .semibold))
-                            Text(kp.contentRequirement).font(SeptemFonts.ui(15.5)).foregroundStyle(SeptemPalette.ink2)
-
-                            if showAnswer {
-                                Divider()
-                                if let guide {
-                                    Text(guide.payload.formula)
-                                        .font(SeptemFonts.mono(14.5, weight: .semibold)).foregroundStyle(col.deep)
-                                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                                        .background(SeptemPalette.panel2).clipShape(RoundedRectangle(cornerRadius: 10))
-                                    Text(guide.payload.summary).font(SeptemFonts.ui(14.5))
-                                    Text("易错点：\(guide.payload.pitfall)").font(SeptemFonts.ui(13)).foregroundStyle(col.deep)
-                                        .padding(10).frame(maxWidth: .infinity, alignment: .leading).background(col.tint).clipShape(RoundedRectangle(cornerRadius: 8))
-                                } else {
-                                    Text("学业要求：\(kp.academicRequirement)").font(SeptemFonts.ui(14.5))
+                    let visualLessons = app.content.visualLessons(forKP: kp.id)
+                    PaperCard(padding: 24) {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 18) {
+                                HStack {
+                                    SubjectCapsule(title: "\(subName) · 卡片 · \(kp.code)", subject: col)
+                                    Spacer()
+                                    Text("第 \(activeIdx + 1) / \(due.count) 项 · EF \(String(format: "%.2f", current.easeFactor))")
+                                        .font(SeptemFonts.mono(12)).foregroundStyle(SeptemPalette.muted)
                                 }
 
-                                VStack(alignment: .leading, spacing: 8) {
-                                    SectionLabel("这次回想得怎么样？（SM-2 自动调度）")
-                                    let ratings = [(0, "完全忘了"), (1, "看到答案才想起"), (2, "答错但觉得很熟"), (3, "答对但很吃力"), (4, "犹豫后答对"), (5, "轻松答对")]
-                                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                                        ForEach(ratings, id: \.0) { q, lbl in
-                                            let days = SM2Scheduler.previewIntervalDays(previous: current, quality: q)
-                                            Button {
-                                                _ = try? app.userStore.recordReviewQuality(profileId: app.activeProfile.id, kpId: kp.id, quality: q)
-                                                showAnswer = false
-                                                selectedKPId = nil
-                                                app.reloadUserData()
-                                                app.showToast("已安排 \(days) 天后再次复习")
-                                            } label: {
-                                                VStack(spacing: 2) {
-                                                    Text("\(q) · \(lbl)").font(SeptemFonts.ui(12, weight: .medium)).foregroundStyle(SeptemPalette.ink)
-                                                    Text("\(days) 天后").font(SeptemFonts.mono(10.5)).foregroundStyle(SeptemPalette.muted)
+                                Text(kp.title).font(SeptemFonts.ui(26, weight: .semibold))
+                                Text(kp.contentRequirement).font(SeptemFonts.ui(15.5)).foregroundStyle(SeptemPalette.ink2)
+
+                                if showAnswer {
+                                    Divider()
+                                    if let guide {
+                                        Text(guide.payload.formula)
+                                            .font(SeptemFonts.mono(14.5, weight: .semibold)).foregroundStyle(col.deep)
+                                            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                                            .background(SeptemPalette.panel2).clipShape(RoundedRectangle(cornerRadius: 10))
+                                        Text(guide.payload.summary).font(SeptemFonts.ui(14.5))
+                                        Text("易错点：\(guide.payload.pitfall)").font(SeptemFonts.ui(13)).foregroundStyle(col.deep)
+                                            .padding(10).frame(maxWidth: .infinity, alignment: .leading).background(col.tint).clipShape(RoundedRectangle(cornerRadius: 8))
+                                    } else {
+                                        Text("学业要求：\(kp.academicRequirement)").font(SeptemFonts.ui(14.5))
+                                    }
+
+                                    if !visualLessons.isEmpty {
+                                        HStack {
+                                            SectionLabel("视觉回顾 · ✦ \(visualLessons.count) 套图解")
+                                            Spacer()
+                                            Button(showVisualInReview ? "收起图解" : "展开图解") {
+                                                withAnimation(.easeInOut(duration: 0.18)) {
+                                                    showVisualInReview.toggle()
                                                 }
-                                                .frame(maxWidth: .infinity).padding(.vertical, 8)
-                                                .background(SeptemPalette.paper)
-                                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeptemPalette.border, lineWidth: 1))
                                             }
-                                            .buttonStyle(.plain)
+                                            .buttonStyle(PaperSecondaryButtonStyle(compact: true))
+                                        }
+                                        if showVisualInReview {
+                                            VisualLearningDeckView(
+                                                kp: kp,
+                                                lessons: visualLessons,
+                                                resource: guide,
+                                                elements: app.content.elements,
+                                                subjectColor: col
+                                            )
+                                            .id(kp.id)
                                         }
                                     }
+
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        SectionLabel("这次回想得怎么样？（SM-2 自动调度）")
+                                        let ratings = [(0, "完全忘了"), (1, "看到答案才想起"), (2, "答错但觉得很熟"), (3, "答对但很吃力"), (4, "犹豫后答对"), (5, "轻松答对")]
+                                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                                            ForEach(ratings, id: \.0) { q, lbl in
+                                                let days = SM2Scheduler.previewIntervalDays(previous: current, quality: q)
+                                                Button {
+                                                    _ = try? app.userStore.recordReviewQuality(profileId: app.activeProfile.id, kpId: kp.id, quality: q)
+                                                    showAnswer = false
+                                                    selectedKPId = nil
+                                                    app.reloadUserData()
+                                                    app.showToast("已安排 \(days) 天后再次复习")
+                                                } label: {
+                                                    VStack(spacing: 2) {
+                                                        Text("\(q) · \(lbl)").font(SeptemFonts.ui(12, weight: .medium)).foregroundStyle(SeptemPalette.ink)
+                                                        Text("\(days) 天后").font(SeptemFonts.mono(10.5)).foregroundStyle(SeptemPalette.muted)
+                                                    }
+                                                    .frame(maxWidth: .infinity).padding(.vertical, 8)
+                                                    .background(SeptemPalette.paper)
+                                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeptemPalette.border, lineWidth: 1))
+                                                }
+                                                .buttonStyle(.plain)
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    Button("显示答案") { showAnswer = true }
+                                        .buttonStyle(SubjectPrimaryButtonStyle(subject: col))
                                 }
-                            } else {
-                                Button("显示答案") { showAnswer = true }
-                                    .buttonStyle(SubjectPrimaryButtonStyle(subject: col))
                             }
                         }
                     }
@@ -349,35 +384,90 @@ public struct ReportView: View {
                     }
                 }
 
-                // Accuracy trend line chart (matches samples/report.html)
+                // Accuracy trend line chart (real daily accuracy from app.attempts)
                 PaperCard(padding: 22) {
                     VStack(alignment: .leading, spacing: 12) {
-                        SectionLabel("正确率趋势（近 7 天）")
-                        let trend: [Double] = [74, 78, 76, 81, 79, 84, Double(app.accuracyPercent ?? 0)]
-                        Canvas { ctx, size in
-                            let ox: CGFloat = 24, oy: CGFloat = 14
-                            let w = size.width - 48, h = size.height - 36
-                            for g in [0.6, 0.75, 0.9] {
-                                let y = oy + h - CGFloat((g - 0.5) / 0.5) * h
-                                var line = Path(); line.move(to: CGPoint(x: ox, y: y)); line.addLine(to: CGPoint(x: ox + w, y: y))
-                                ctx.stroke(line, with: .color(SeptemPalette.hairline), lineWidth: 1)
+                        SectionLabel("正确率趋势（近 7 天真实作答）")
+                        if app.attempts.isEmpty {
+                            Text("完成练习后自动绘制近 7 天真实正确率趋势")
+                                .font(SeptemFonts.ui(13.5))
+                                .foregroundStyle(SeptemPalette.muted)
+                                .frame(maxWidth: .infinity, minHeight: 90, alignment: .center)
+                                .background(SeptemPalette.paper)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        } else {
+                            let dailyStats = last7DaysAccuracy()
+                            Canvas { ctx, size in
+                                let ox: CGFloat = 28, oy: CGFloat = 18
+                                let w = size.width - 56, h = size.height - 46
+                                for g in [0.0, 50.0, 100.0] {
+                                    let y = oy + h - CGFloat(g / 100.0) * h
+                                    var line = Path()
+                                    line.move(to: CGPoint(x: ox, y: y))
+                                    line.addLine(to: CGPoint(x: ox + w, y: y))
+                                    ctx.stroke(line, with: .color(SeptemPalette.hairline), lineWidth: 1)
+                                }
+                                let mathCol = SubjectColorSet.forSubject("math")
+                                var path = Path()
+                                var hasMoved = false
+                                for (i, entry) in dailyStats.enumerated() {
+                                    let x = ox + CGFloat(i) / CGFloat(max(dailyStats.count - 1, 1)) * w
+                                    ctx.draw(Text(entry.label).font(SeptemFonts.mono(9.5)).foregroundStyle(SeptemPalette.muted), at: CGPoint(x: x, y: oy + h + 16))
+                                    guard let pct = entry.pct else { continue }
+                                    let y = oy + h - CGFloat(min(max(pct, 0), 100) / 100.0) * h
+                                    if !hasMoved { path.move(to: CGPoint(x: x, y: y)); hasMoved = true }
+                                    else { path.addLine(to: CGPoint(x: x, y: y)) }
+                                }
+                                ctx.stroke(path, with: .color(mathCol.deep), lineWidth: 2.2)
+                                for (i, entry) in dailyStats.enumerated() {
+                                    guard let pct = entry.pct else { continue }
+                                    let x = ox + CGFloat(i) / CGFloat(max(dailyStats.count - 1, 1)) * w
+                                    let y = oy + h - CGFloat(min(max(pct, 0), 100) / 100.0) * h
+                                    ctx.fill(Path(ellipseIn: CGRect(x: x - 4, y: y - 4, width: 8, height: 8)), with: .color(mathCol.main))
+                                    ctx.draw(Text("\(Int(pct.rounded()))%").font(SeptemFonts.mono(9.5)).foregroundStyle(SeptemPalette.muted), at: CGPoint(x: x, y: y - 12))
+                                }
                             }
-                            var path = Path()
-                            for (i, val) in trend.enumerated() {
-                                let x = ox + CGFloat(i) / CGFloat(max(trend.count - 1, 1)) * w
-                                let y = oy + h - CGFloat((min(max(val, 50), 100) - 50) / 50.0) * h
-                                if i == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
-                            }
-                            let mathCol = SubjectColorSet.forSubject("math")
-                            ctx.stroke(path, with: .color(mathCol.deep), lineWidth: 2.2)
-                            for (i, val) in trend.enumerated() {
-                                let x = ox + CGFloat(i) / CGFloat(max(trend.count - 1, 1)) * w
-                                let y = oy + h - CGFloat((min(max(val, 50), 100) - 50) / 50.0) * h
-                                ctx.fill(Path(ellipseIn: CGRect(x: x - 4, y: y - 4, width: 8, height: 8)), with: .color(mathCol.main))
-                                ctx.draw(Text("\(Int(val))%").font(SeptemFonts.mono(9.5)).foregroundStyle(SeptemPalette.muted), at: CGPoint(x: x, y: y - 12))
+                            .frame(height: 148)
+                        }
+                    }
+                }
+
+                // Visual Learning Coverage across all 7 subjects
+                let totalVisualLessons = app.content.visualLessons.count
+                let totalPilotKPs = Set(app.content.visualLessons.map(\.kpId)).count
+                PaperCard(padding: 22) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionLabel("可视化学习覆盖（7 科 · \(totalPilotKPs) 试点 KP · \(totalVisualLessons) 套图解）")
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12)], spacing: 12) {
+                            ForEach(SubjectID.allCases) { subj in
+                                let col = SubjectColorSet.forSubject(subj.rawValue)
+                                let lessons = app.content.visualLessons.filter { $0.subjectId == subj.rawValue }
+                                let pilotKPIds = Array(Set(lessons.map(\.kpId))).sorted()
+                                let masteredCount = pilotKPIds.filter { (app.masteryMap[$0]?.level ?? 0) >= 3 }.count
+                                HStack(spacing: 10) {
+                                    Circle().fill(col.main).frame(width: 9, height: 9)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("\(subj.displayName) · ✦ \(lessons.count) 套图解")
+                                            .font(SeptemFonts.ui(13.5, weight: .semibold))
+                                            .foregroundStyle(SeptemPalette.ink)
+                                        Text("试点掌握 \(masteredCount)/\(pilotKPIds.count)")
+                                            .font(SeptemFonts.mono(11.5))
+                                            .foregroundStyle(SeptemPalette.muted)
+                                    }
+                                    Spacer()
+                                    if let firstKP = pilotKPIds.first {
+                                        Button("进入图解") {
+                                            app.openKP(firstKP, mode: .guide)
+                                        }
+                                        .buttonStyle(PaperSecondaryButtonStyle(compact: true))
+                                    }
+                                }
+                                .padding(12)
+                                .background(SeptemPalette.paper)
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(SeptemPalette.border, lineWidth: 1))
                             }
                         }
-                        .frame(height: 140)
                     }
                 }
 
@@ -404,6 +494,29 @@ public struct ReportView: View {
                 }
             }
             .padding(36)
+        }
+    }
+
+    private func last7DaysAccuracy() -> [(label: String, pct: Double?)] {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        let fmt = DateFormatter()
+        fmt.dateFormat = "M/d"
+        var grouped: [Date: (total: Int, correct: Int)] = [:]
+        for att in app.attempts {
+            let day = cal.startOfDay(for: Date(timeIntervalSince1970: TimeInterval(att.createdAt)))
+            var cur = grouped[day] ?? (0, 0)
+            cur.total += 1
+            if att.correct { cur.correct += 1 }
+            grouped[day] = cur
+        }
+        return (0..<7).reversed().map { offset in
+            let d = cal.date(byAdding: .day, value: -offset, to: today) ?? today
+            let lbl = fmt.string(from: d)
+            if let stat = grouped[d], stat.total > 0 {
+                return (lbl, Double(stat.correct) / Double(stat.total) * 100.0)
+            }
+            return (lbl, nil)
         }
     }
 

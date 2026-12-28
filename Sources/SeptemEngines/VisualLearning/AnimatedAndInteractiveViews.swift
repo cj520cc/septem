@@ -28,21 +28,25 @@ public struct AnimatedLearningView: View {
             HStack(spacing: 8) {
                 Button(isPlaying ? "暂停" : "播放动画") { isPlaying.toggle() }
                     .buttonStyle(SubjectPrimaryButtonStyle(subject: subjectColor, compact: true))
+                    .keyboardShortcut(.space, modifiers: [])
                 Button("上一步") {
                     isPlaying = false
                     t = max(0, (t - 0.25))
                 }
                 .buttonStyle(PaperSecondaryButtonStyle(compact: true))
+                .keyboardShortcut(.leftArrow, modifiers: [])
                 Button("下一步") {
                     isPlaying = false
                     t = min(1, (t + 0.25))
                 }
                 .buttonStyle(PaperSecondaryButtonStyle(compact: true))
+                .keyboardShortcut(.rightArrow, modifiers: [])
                 Button("重置") {
                     isPlaying = false
                     t = 0
                 }
                 .buttonStyle(PaperSecondaryButtonStyle(compact: true))
+                .keyboardShortcut("r", modifiers: [])
 
                 Spacer()
                 if let metric = activeFrame?.metric {
@@ -76,6 +80,7 @@ public struct AnimatedLearningView: View {
             .frame(height: 258)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(SeptemPalette.border, lineWidth: 1))
+            .accessibilityLabel("动态教学演示画布，当前阶段：\(activeFrame?.label ?? "初始")，进度 \(Int((t * 100).rounded()))%")
 
             // Scrubber slider + frame jump pills
             VStack(spacing: 8) {

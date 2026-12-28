@@ -68,6 +68,13 @@
 - **精讲页视觉优先**（`ActivityHostView.guideContent`）：顶部 `VisualLearningDeckView` + 公式/核心要点 + 折叠式深度精读原文与速查表。
 - **全屏专注模式**（`AppState.isFullScreenFocus` + `MainShellView`）：一键隐藏左侧 72pt 图标栏，聚焦完整图解画布。
 - **知识图谱真实有向连线**（`KnowledgeGraphView`）：基于拓扑分层在 `Canvas` 上绘制先修箭头连线，提供「图谱 / 列表」切换，并在含图解知识点上显示 **`✦ 视觉`** 徽章。
+- **今日学习整合**（`HomeView`）：推荐任务行显示 `✦ 视觉` 徽章；继续学习英雄卡改为真实掌握度进度条，并提供「视觉图解 / 物理实验」双入口；七科卡片展示待复习数与图解套数。
+- **复习系统整合**（`ReviewView`）：待复习队列标记 `✦`，显示答案后可内嵌展开/收起当前知识点的 `VisualLearningDeckView`，辅助 SM-2 记忆巩固。
+- **学习报告整合**（`ReportView`）：移除硬编码模拟趋势，改为基于真实 `attempts` 按近 7 天分组绘制正确率曲线（无数据时呈现清晰零状态）；新增「可视化学习覆盖」总览卡，展示各科图解套数、试点掌握进度与一键「进入图解」入口。
+- **交互细节、快捷键与无障碍**：
+  - `AnnotatedIllustrationView` 新增指向锚点的矢量引导线（leader lines），支持 `H` 隐藏/显示标注自测、`→` 切换下一标注及 `accessibilityLabel`。
+  - `ProcessDiagramView` 与 `AnimatedLearningView` 支持 `Space` 播放/暂停、`←`/`→` 步进、`R` 重置与无障碍播报标签。
+  - `VisualTimelineView` 新增时间跨度缩放（`0.8× 全览` / `1.0× 标准` / `1.4× 展开`）。
 
 ---
 

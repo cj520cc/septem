@@ -63,9 +63,20 @@ public struct HomeView: View {
                                     HStack(spacing: 14) {
                                         Circle().fill(col.main).frame(width: 9, height: 9)
                                         VStack(alignment: .leading, spacing: 3) {
-                                            Text(rec.title)
-                                                .font(SeptemFonts.ui(15, weight: .semibold))
-                                                .foregroundStyle(SeptemPalette.ink)
+                                            HStack(spacing: 6) {
+                                                Text(rec.title)
+                                                    .font(SeptemFonts.ui(15, weight: .semibold))
+                                                    .foregroundStyle(SeptemPalette.ink)
+                                                if app.content.hasVisualLessons(forKP: rec.kpId) {
+                                                    Text("✦ 视觉")
+                                                        .font(SeptemFonts.ui(10, weight: .semibold))
+                                                        .foregroundStyle(col.deep)
+                                                        .padding(.horizontal, 6)
+                                                        .padding(.vertical, 1.5)
+                                                        .background(col.tint)
+                                                        .clipShape(Capsule())
+                                                }
+                                            }
                                             Text(rec.reason)
                                                 .font(SeptemFonts.ui(12.5))
                                                 .foregroundStyle(SeptemPalette.muted)
@@ -105,21 +116,32 @@ public struct HomeView: View {
 
                             Spacer(minLength: 26)
 
+                            let lensProgress = min(max(Double(app.masteryMap["phy.kp.lens"]?.level ?? 0) / 5.0, 0.0), 1.0)
                             GeometryReader { g in
                                 ZStack(alignment: .leading) {
                                     Capsule().fill(phy.main.opacity(0.22))
-                                    Capsule().fill(phy.deep.opacity(0.65)).frame(width: g.size.width * 0.62)
+                                    Capsule().fill(phy.deep.opacity(0.65)).frame(width: g.size.width * CGFloat(lensProgress))
                                 }
                             }
                             .frame(height: 6)
 
-                            Button {
-                                app.openKP("phy.kp.lens", mode: .lab)
-                            } label: {
-                                Text("继续实验")
-                                    .frame(maxWidth: .infinity)
+                            HStack(spacing: 8) {
+                                Button {
+                                    app.openKP("phy.kp.lens", mode: .guide)
+                                } label: {
+                                    Text("视觉图解")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(SubjectPrimaryButtonStyle(subject: phy, compact: true))
+
+                                Button {
+                                    app.openKP("phy.kp.lens", mode: .lab)
+                                } label: {
+                                    Text("物理实验")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(PaperSecondaryButtonStyle(compact: true))
                             }
-                            .buttonStyle(SubjectPrimaryButtonStyle(subject: phy))
                         }
                     }
                     .frame(width: 310, height: 224)
@@ -136,6 +158,7 @@ public struct HomeView: View {
                             let col = SubjectColorSet.forSubject(subj.rawValue)
                             let avg = app.subjectAverageMastery(subj.rawValue)
                             let due = app.dueReviewCount(forSubject: subj.rawValue)
+                            let visualCount = app.content.visualLessons.filter { $0.subjectId == subj.rawValue }.count
                             Button { app.openSubject(subj) } label: {
                                 PaperCard(padding: 16) {
                                     VStack(alignment: .leading, spacing: 14) {
@@ -144,9 +167,10 @@ public struct HomeView: View {
                                             Text(subj.displayName)
                                                 .font(SeptemFonts.ui(15, weight: .semibold))
                                                 .foregroundStyle(SeptemPalette.ink)
-                                            Text("待复习 \(due)")
-                                                .font(SeptemFonts.mono(12))
+                                            Text("待复习 \(due) · ✦ \(visualCount) 图解")
+                                                .font(SeptemFonts.mono(11))
                                                 .foregroundStyle(SeptemPalette.muted)
+                                                .lineLimit(1)
                                         }
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)

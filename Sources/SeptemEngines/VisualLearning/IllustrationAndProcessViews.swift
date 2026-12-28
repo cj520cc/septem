@@ -42,6 +42,7 @@ public struct AnnotatedIllustrationView: View {
                     if !hideLabelsForQuiz { revealedIds.removeAll() }
                 }
                 .buttonStyle(PaperSecondaryButtonStyle(compact: true))
+                .keyboardShortcut("h", modifiers: [])
 
                 Button(isZoomed ? "1× 复原" : "1.3× 放大") {
                     withAnimation(.easeInOut(duration: 0.2)) { isZoomed.toggle() }
@@ -56,6 +57,7 @@ public struct AnnotatedIllustrationView: View {
                     revealedIds.insert(next.id)
                 }
                 .buttonStyle(PaperSecondaryButtonStyle(compact: true))
+                .keyboardShortcut(.rightArrow, modifiers: [])
             }
 
             // Vector Scene + Interactive Pins
@@ -119,6 +121,36 @@ public struct AnnotatedIllustrationView: View {
             let h = geo.size.height
             ZStack {
                 sceneCanvas(payload.sceneId ?? "poem_lushan")
+                    .accessibilityLabel(payload.sceneCaption ?? "知识标注示意图")
+
+                // Subtle vector leader lines linking each anchor point to its callout pin
+                Canvas { ctx, size in
+                    for pin in pins {
+                        let anchor = CGPoint(x: pin.x * size.width, y: pin.y * size.height)
+                        let active = selectedPin?.id == pin.id
+                        let dirX: CGFloat = pin.x > 0.65 ? -16 : 16
+                        let dirY: CGFloat = pin.y < 0.30 ? 14 : -14
+                        let tip = CGPoint(x: anchor.x + dirX, y: anchor.y + dirY)
+                        let color = active ? subjectColor.deep : subjectColor.main.opacity(0.75)
+
+                        var leader = Path()
+                        leader.move(to: anchor)
+                        leader.addLine(to: tip)
+                        ctx.stroke(leader, with: .color(color), style: StrokeStyle(lineWidth: active ? 2.0 : 1.3, lineCap: .round))
+
+                        let dotR: CGFloat = active ? 3.5 : 2.5
+                        ctx.fill(
+                            Path(ellipseIn: CGRect(x: tip.x - dotR, y: tip.y - dotR, width: dotR * 2, height: dotR * 2)),
+                            with: .color(color)
+                        )
+                        ctx.stroke(
+                            Path(ellipseIn: CGRect(x: tip.x - dotR, y: tip.y - dotR, width: dotR * 2, height: dotR * 2)),
+                            with: .color(.white),
+                            lineWidth: 1
+                        )
+                    }
+                }
+                .allowsHitTesting(false)
 
                 ForEach(pins) { pin in
                     let active = selectedPin?.id == pin.id
@@ -149,6 +181,7 @@ public struct AnnotatedIllustrationView: View {
                         .shadow(color: Color.black.opacity(0.10), radius: 4, y: 2)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("标注 \(pin.index)：\(pin.title)")
                     .position(x: pin.x * w, y: pin.y * h)
                 }
             }
@@ -421,21 +454,25 @@ public struct ProcessDiagramView: View {
             HStack(spacing: 8) {
                 Button(isPlaying ? "暂停" : "自动播放") { isPlaying.toggle() }
                     .buttonStyle(SubjectPrimaryButtonStyle(subject: subjectColor, compact: true))
+                    .keyboardShortcut(.space, modifiers: [])
                 Button("上一步") {
                     guard !steps.isEmpty else { return }
                     activeIndex = max(0, activeIndex - 1)
                 }
                 .buttonStyle(PaperSecondaryButtonStyle(compact: true))
+                .keyboardShortcut(.leftArrow, modifiers: [])
                 Button("下一步") {
                     guard !steps.isEmpty else { return }
                     activeIndex = min(steps.count - 1, activeIndex + 1)
                 }
                 .buttonStyle(PaperSecondaryButtonStyle(compact: true))
+                .keyboardShortcut(.rightArrow, modifiers: [])
                 Button("重置") {
                     isPlaying = false
                     activeIndex = 0
                 }
                 .buttonStyle(PaperSecondaryButtonStyle(compact: true))
+                .keyboardShortcut("r", modifiers: [])
                 Spacer()
                 Text("步骤 \(min(activeIndex + 1, max(steps.count, 1)))/\(steps.count)")
                     .font(SeptemFonts.mono(12))
@@ -530,6 +567,7 @@ public struct VisualTimelineView: View {
     public let subjectColor: SubjectColorSet
 
     @State private var selectedIndex: Int = 0
+    @State private var zoomScale: CGFloat = 1.0
 
     public init(payload: VisualPayload, subjectColor: SubjectColorSet) {
         self.payload = payload
@@ -540,6 +578,21 @@ public struct VisualTimelineView: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Text("缩放跨度")
+                    .font(SeptemFonts.ui(12, weight: .medium))
+                    .foregroundStyle(SeptemPalette.muted)
+                ForEach([("0.8× 全览", CGFloat(0.8)), ("1.0× 标准", CGFloat(1.0)), ("1.4× 展开", CGFloat(1.4))], id: \.0) { label, scale in
+                    FilterCapsuleButton(title: label, isSelected: abs(zoomScale - scale) < 0.01, subject: subjectColor) {
+                        withAnimation(.easeInOut(duration: 0.2)) { zoomScale = scale }
+                    }
+                }
+                Spacer()
+                Text("共 \(items.count) 个节点")
+                    .font(SeptemFonts.mono(11.5))
+                    .foregroundStyle(SeptemPalette.muted)
+            }
+
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
@@ -560,7 +613,7 @@ public struct VisualTimelineView: View {
                                         .frame(width: active ? 18 : 13, height: active ? 18 : 13)
                                         .overlay(Circle().stroke(subjectColor.deep, lineWidth: 2))
                                 }
-                                .frame(width: 122)
+                                .frame(width: 122 * zoomScale)
                                 Text(item.title)
                                     .font(SeptemFonts.ui(12.5, weight: active ? .semibold : .medium))
                                     .foregroundStyle(SeptemPalette.ink)
@@ -578,6 +631,7 @@ public struct VisualTimelineView: View {
                             .padding(.vertical, 10)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("\(item.label)，\(item.title)\(item.era.map { "，\($0)" } ?? "")")
                     }
                 }
                 .padding(.horizontal, 8)
