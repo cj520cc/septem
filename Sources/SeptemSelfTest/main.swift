@@ -388,6 +388,53 @@ runTest("VisualLearningEngineTests") {
     expect(store.visualLessons(forKP: "phy.kp.lens").count == 3, "phy.kp.lens should have 3 visual lessons")
 }
 
+// 13. Issue #10 Remediation: Option Balance, Difficulty Distribution, KP Coverage & Provenance
+runTest("Issue10QuestionQualityAndOptionBalance") {
+    let store = try ContentStore(verifyChecksum: true)
+    let single4 = store.items.filter { $0.type == "single" && $0.options.count == 4 }
+    expect(single4.count >= 400, "expected >=400 4-option single-choice items, got \(single4.count)")
+
+    var slotCounts = [0, 0, 0, 0]
+    for q in single4 {
+        guard let idx = q.options.firstIndex(of: q.answer) else {
+            expect(false, "answer missing from options in \(q.id)")
+            continue
+        }
+        slotCounts[idx] += 1
+    }
+    let shares = slotCounts.map { Double($0) / Double(single4.count) }
+    for (i, s) in shares.enumerated() {
+        expect(s >= 0.20 && s <= 0.30, "option index \(i) share \(String(format: "%.3f", s)) outside 20%–30% (\(slotCounts))")
+    }
+    expect((shares.max() ?? 1) - (shares.min() ?? 0) <= 0.10, "option spread > 10pp (\(slotCounts))")
+
+    let total = Double(store.items.count)
+    let lv1Count = store.items.filter { $0.difficulty == 1 }.count
+    let hiCount = store.items.filter { $0.difficulty >= 4 }.count
+    expect(Double(hiCount) / total >= 0.15, "Lv.4–5 share too low: \(hiCount)/\(store.items.count)")
+    expect(Double(lv1Count) / total <= 0.40, "Lv.1 share too high: \(lv1Count)/\(store.items.count)")
+
+    for kp in store.knowledgePoints {
+        let kpItems = store.items(forKP: kp.id)
+        expect(kpItems.count >= 2, "KP \(kp.id) has fewer than 2 items (\(kpItems.count))")
+        expect(kpItems.contains { $0.difficulty >= 4 }, "KP \(kp.id) missing Lv.4–5 item")
+    }
+
+    let realAdapted = store.items.filter(\.isRealExamAdapted)
+    expect(realAdapted.count >= 25, "expected >=25 real exam adapted items, got \(realAdapted.count)")
+    expect(realAdapted.allSatisfy { (2020...2025).contains($0.year) }, "all real exam adapted items must have year 2020..2025")
+    expect(store.items.allSatisfy { !$0.region.isEmpty && !$0.examType.isEmpty && !$0.sourceExam.isEmpty }, "all items must carry provenance fields")
+    expect(store.items.allSatisfy { $0.year != 2026 }, "placeholder year 2026 must be eliminated")
+    let distinctYears = Set(store.items.map(\.year))
+    expect(distinctYears.count >= 4, "expected >=4 distinct years, got \(distinctYears)")
+
+    // Fixed Hongyan answer keys & zero backslash artifacts
+    expect(store.quizItem(id: "q.chi.hy.pl.1")?.answer == "甫志高", "q.chi.hy.pl.1 must be 甫志高")
+    expect(store.quizItem(id: "q.chi.hy.pl.2")?.answer == "江姐（江雪琴）", "q.chi.hy.pl.2 must be 江姐（江雪琴）")
+    expect(store.quizItem(id: "q.chi.hy.pl.8")?.answer.contains("脱离监禁") == true, "q.chi.hy.pl.8 must target the mistaken option")
+    expect(store.items.allSatisfy { !$0.explanation.contains("\\") && !$0.stem.contains("\\") }, "no stray backslash artifacts")
+}
+
 // Optional Retina screenshot exporter for docs/visual-learning/screenshots
 @MainActor
 func exportVisualScreenshots(to dirPath: String) throws {

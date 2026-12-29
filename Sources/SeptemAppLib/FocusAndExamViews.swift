@@ -17,6 +17,7 @@ public struct ActivityHostView: View {
     @State private var sessionCorrect: Int = 0
     @State private var sessionWrongIds: [String] = []
     @State private var showDeepReading: Bool = false
+    @State private var difficultyFilter: String = "全部"
 
     public init(kpId: String, initialMode: ActivityMode) {
         self.kpId = kpId
@@ -296,115 +297,175 @@ public struct ActivityHostView: View {
 
     @ViewBuilder
     private func practiceContent(kpId: String, subjectId: String, col: SubjectColorSet) -> some View {
-        let pool = app.content.items(forKP: kpId).isEmpty ? app.content.items(forSubject: subjectId) : app.content.items(forKP: kpId)
-        if pool.isEmpty {
-            EmptyStateView(message: "暂无题目")
-        } else if practiceCompleted {
-            let lvl = app.masteryMap[kpId]?.level ?? 0
-            PaperCard(padding: 32) {
-                VStack(alignment: .leading, spacing: 16) {
-                    SubjectCapsule(title: "本轮完成", subject: col)
-                    Text("你已完成全部 \(pool.count) 道练习题")
-                        .font(SeptemFonts.ui(24, weight: .semibold))
-                    HStack(spacing: 24) {
-                        Text("答对：\(sessionCorrect) / \(pool.count)")
-                            .font(SeptemFonts.mono(15, weight: .semibold)).foregroundStyle(SeptemPalette.success)
-                        Text("错题：\(sessionWrongIds.count) 道")
-                            .font(SeptemFonts.mono(15, weight: .semibold)).foregroundStyle(sessionWrongIds.isEmpty ? SeptemPalette.success : SeptemPalette.error)
-                        Text("当前掌握度：\(lvl) / 5")
-                            .font(SeptemFonts.mono(15, weight: .semibold)).foregroundStyle(col.deep)
-                    }
-                    HStack(spacing: 12) {
-                        Button("再练一次") {
+        let rawPool = app.content.items(forKP: kpId).isEmpty ? app.content.items(forSubject: subjectId) : app.content.items(forKP: kpId)
+        let pool = rawPool.filter { item in
+            switch difficultyFilter {
+            case "基础": return item.difficulty <= 2
+            case "中档": return item.difficulty == 3
+            case "拔高": return item.difficulty >= 4
+            default: return true
+            }
+        }
+        let optionLetters = ["A", "B", "C", "D"]
+        VStack(alignment: .leading, spacing: 14) {
+            if !rawPool.isEmpty {
+                HStack(spacing: 8) {
+                    Text("难度筛选")
+                        .font(SeptemFonts.ui(12, weight: .medium))
+                        .foregroundStyle(SeptemPalette.muted)
+                    ForEach(["全部", "基础", "中档", "拔高"], id: \.self) { label in
+                        FilterCapsuleButton(title: label, isSelected: difficultyFilter == label, subject: col) {
+                            difficultyFilter = label
                             practiceIdx = 0; selectedOption = nil; submitted = false
                             practiceCompleted = false; sessionCorrect = 0; sessionWrongIds = []
-                        }.buttonStyle(PaperSecondaryButtonStyle())
-                        if !sessionWrongIds.isEmpty {
-                            Button("查看错题本") { app.route = .wrongAnswers }
-                                .buttonStyle(PaperSecondaryButtonStyle())
                         }
-                        let kpUnitId = app.content.knowledgePoint(id: kpId)?.unitId
-                        let matchedExam = app.content.unitExams.first(where: { $0.unitId == kpUnitId }) ?? app.content.unitExams(forSubject: subjectId).first
-                        if let uExam = matchedExam {
-                            Button("进入单元测") {
-                                app.route = .exam(subjectId: subjectId, title: uExam.title, unitExamId: uExam.id)
-                            }.buttonStyle(SubjectPrimaryButtonStyle(subject: col))
-                        } else {
-                            Button("返回首页") { app.route = .home }
-                                .buttonStyle(SubjectPrimaryButtonStyle(subject: col))
+                    }
+                    Spacer()
+                    Text("当前 \(pool.count) / \(rawPool.count) 题")
+                        .font(SeptemFonts.mono(11.5))
+                        .foregroundStyle(SeptemPalette.muted)
+                }
+            }
+
+            if rawPool.isEmpty {
+                EmptyStateView(message: "暂无题目")
+            } else if pool.isEmpty {
+                PaperCard(padding: 28) {
+                    EmptyStateView(
+                        message: "该知识点暂无「\(difficultyFilter)」难度题目。",
+                        actionTitle: "切换为全部难度",
+                        subject: col
+                    ) {
+                        difficultyFilter = "全部"
+                        practiceIdx = 0; selectedOption = nil; submitted = false; practiceCompleted = false
+                    }
+                }
+            } else if practiceCompleted {
+                let lvl = app.masteryMap[kpId]?.level ?? 0
+                PaperCard(padding: 32) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        SubjectCapsule(title: "本轮完成", subject: col)
+                        Text("你已完成全部 \(pool.count) 道练习题")
+                            .font(SeptemFonts.ui(24, weight: .semibold))
+                        HStack(spacing: 24) {
+                            Text("答对：\(sessionCorrect) / \(pool.count)")
+                                .font(SeptemFonts.mono(15, weight: .semibold)).foregroundStyle(SeptemPalette.success)
+                            Text("错题：\(sessionWrongIds.count) 道")
+                                .font(SeptemFonts.mono(15, weight: .semibold)).foregroundStyle(sessionWrongIds.isEmpty ? SeptemPalette.success : SeptemPalette.error)
+                            Text("当前掌握度：\(lvl) / 5")
+                                .font(SeptemFonts.mono(15, weight: .semibold)).foregroundStyle(col.deep)
+                        }
+                        HStack(spacing: 12) {
+                            Button("再练一次") {
+                                practiceIdx = 0; selectedOption = nil; submitted = false
+                                practiceCompleted = false; sessionCorrect = 0; sessionWrongIds = []
+                            }.buttonStyle(PaperSecondaryButtonStyle())
+                            if !sessionWrongIds.isEmpty {
+                                Button("查看错题本") { app.route = .wrongAnswers }
+                                    .buttonStyle(PaperSecondaryButtonStyle())
+                            }
+                            let kpUnitId = app.content.knowledgePoint(id: kpId)?.unitId
+                            let matchedExam = app.content.unitExams.first(where: { $0.unitId == kpUnitId }) ?? app.content.unitExams(forSubject: subjectId).first
+                            if let uExam = matchedExam {
+                                Button("进入单元测") {
+                                    app.route = .exam(subjectId: subjectId, title: uExam.title, unitExamId: uExam.id)
+                                }.buttonStyle(SubjectPrimaryButtonStyle(subject: col))
+                            } else {
+                                Button("返回首页") { app.route = .home }
+                                    .buttonStyle(SubjectPrimaryButtonStyle(subject: col))
+                            }
                         }
                     }
                 }
-            }
-        } else {
-            let safeIdx = min(max(practiceIdx, 0), pool.count - 1)
-            let item = pool[safeIdx]
-            PaperCard(padding: 26) {
-                VStack(alignment: .leading, spacing: 18) {
-                    HStack {
-                        Text("第 \(safeIdx + 1) / \(pool.count) 题").font(SeptemFonts.mono(13, weight: .semibold)).foregroundStyle(SeptemPalette.muted)
-                        SubjectCapsule(title: item.typeLabel, subject: col)
-                        Spacer()
-                    }
-                    Text(item.stem).font(SeptemFonts.ui(18, weight: .medium)).foregroundStyle(SeptemPalette.ink)
-
-                    VStack(spacing: 10) {
-                        ForEach(item.options, id: \.self) { opt in
-                            let isSel = selectedOption == opt
-                            let isCorrect = opt == item.answer
-                            let bg: Color = {
-                                if submitted && isCorrect { return SeptemPalette.successTint }
-                                if submitted && isSel && !isCorrect { return SeptemPalette.errorTint }
-                                return isSel ? col.tint : SeptemPalette.paper
-                            }()
-                            Button {
-                                guard !submitted else { return }
-                                selectedOption = opt
-                            } label: {
-                                HStack {
-                                    Text(opt).font(SeptemFonts.ui(14.5)).foregroundStyle(SeptemPalette.ink)
-                                    Spacer()
-                                    if submitted && isCorrect { Text("✓ 正确").font(SeptemFonts.ui(12.5, weight: .semibold)).foregroundStyle(SeptemPalette.success) }
-                                    if submitted && isSel && !isCorrect { Text("✕ 错误").font(SeptemFonts.ui(12.5, weight: .semibold)).foregroundStyle(SeptemPalette.error) }
-                                }
-                                .padding(14).background(bg).clipShape(RoundedRectangle(cornerRadius: 10))
-                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(isSel ? col.main : SeptemPalette.border, lineWidth: isSel ? 1.5 : 1))
-                            }
-                            .buttonStyle(.plain)
+            } else {
+                let safeIdx = min(max(practiceIdx, 0), pool.count - 1)
+                let item = pool[safeIdx]
+                PaperCard(padding: 26) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        HStack(spacing: 8) {
+                            Text("第 \(safeIdx + 1) / \(pool.count) 题").font(SeptemFonts.mono(13, weight: .semibold)).foregroundStyle(SeptemPalette.muted)
+                            SubjectCapsule(title: item.typeLabel, subject: col)
+                            Text(item.difficultyLabel)
+                                .font(SeptemFonts.mono(11, weight: .semibold))
+                                .foregroundStyle(item.difficulty >= 4 ? SeptemPalette.error : SeptemPalette.ink2)
+                                .padding(.horizontal, 8).padding(.vertical, 3)
+                                .background(item.difficulty >= 4 ? SeptemPalette.errorTint : SeptemPalette.panel2)
+                                .clipShape(Capsule())
+                            Spacer()
+                            Text(item.provenanceText)
+                                .font(SeptemFonts.ui(11.5, weight: item.isRealExamAdapted ? .semibold : .regular))
+                                .foregroundStyle(item.isRealExamAdapted ? col.deep : SeptemPalette.muted)
+                                .padding(.horizontal, 9).padding(.vertical, 3)
+                                .background(item.isRealExamAdapted ? col.tint : SeptemPalette.panel2)
+                                .clipShape(Capsule())
                         }
-                    }
+                        Text(item.stem).font(SeptemFonts.ui(18, weight: .medium)).foregroundStyle(SeptemPalette.ink)
 
-                    if submitted {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("解析：\(item.explanation)").font(SeptemFonts.ui(13.5)).foregroundStyle(SeptemPalette.ink)
-                            Text("易错点：\(item.pitfall)").font(SeptemFonts.ui(13)).foregroundStyle(col.deep)
-                        }
-                        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(col.tint).clipShape(RoundedRectangle(cornerRadius: 10))
-                    }
-
-                    HStack {
-                        Spacer()
-                        if !submitted {
-                            Button("提交答案") {
-                                guard let sel = selectedOption else { return }
-                                let ok = app.recordAnswer(item: item, answer: sel, context: "practice")
-                                if ok { sessionCorrect += 1 } else { sessionWrongIds.append(item.id) }
-                                submitted = true
-                                app.showToast(ok ? "✓ 回答正确" : "已自动加入错题本")
-                            }
-                            .buttonStyle(SubjectPrimaryButtonStyle(subject: col))
-                            .disabled(selectedOption == nil)
-                        } else {
-                            Button(practiceIdx + 1 >= pool.count ? "查看本轮结果" : "下一题") {
-                                if practiceIdx + 1 >= pool.count {
-                                    practiceCompleted = true
-                                } else {
-                                    practiceIdx += 1
+                        VStack(spacing: 10) {
+                            ForEach(Array(item.options.enumerated()), id: \.offset) { optIdx, opt in
+                                let letter = optIdx < optionLetters.count ? optionLetters[optIdx] : "\(optIdx + 1)"
+                                let isSel = selectedOption == opt
+                                let isCorrect = opt == item.answer
+                                let bg: Color = {
+                                    if submitted && isCorrect { return SeptemPalette.successTint }
+                                    if submitted && isSel && !isCorrect { return SeptemPalette.errorTint }
+                                    return isSel ? col.tint : SeptemPalette.paper
+                                }()
+                                Button {
+                                    guard !submitted else { return }
+                                    selectedOption = opt
+                                } label: {
+                                    HStack(spacing: 10) {
+                                        Text(letter)
+                                            .font(SeptemFonts.mono(12, weight: .bold))
+                                            .foregroundStyle(isSel ? col.deep : SeptemPalette.muted)
+                                            .frame(width: 24, height: 24)
+                                            .background(isSel ? col.main.opacity(0.28) : SeptemPalette.panel2)
+                                            .clipShape(Circle())
+                                        Text(opt).font(SeptemFonts.ui(14.5)).foregroundStyle(SeptemPalette.ink)
+                                        Spacer()
+                                        if submitted && isCorrect { Text("✓ 正确").font(SeptemFonts.ui(12.5, weight: .semibold)).foregroundStyle(SeptemPalette.success) }
+                                        if submitted && isSel && !isCorrect { Text("✕ 错误").font(SeptemFonts.ui(12.5, weight: .semibold)).foregroundStyle(SeptemPalette.error) }
+                                    }
+                                    .padding(14).background(bg).clipShape(RoundedRectangle(cornerRadius: 10))
+                                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(isSel ? col.main : SeptemPalette.border, lineWidth: isSel ? 1.5 : 1))
                                 }
-                                selectedOption = nil; submitted = false
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(SubjectPrimaryButtonStyle(subject: col))
+                        }
+
+                        if submitted {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("解析：\(item.explanation)").font(SeptemFonts.ui(13.5)).foregroundStyle(SeptemPalette.ink)
+                                Text("易错点：\(item.pitfall)").font(SeptemFonts.ui(13)).foregroundStyle(col.deep)
+                            }
+                            .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(col.tint).clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+
+                        HStack {
+                            Spacer()
+                            if !submitted {
+                                Button("提交答案") {
+                                    guard let sel = selectedOption else { return }
+                                    let ok = app.recordAnswer(item: item, answer: sel, context: "practice")
+                                    if ok { sessionCorrect += 1 } else { sessionWrongIds.append(item.id) }
+                                    submitted = true
+                                    app.showToast(ok ? "✓ 回答正确" : "已自动加入错题本")
+                                }
+                                .buttonStyle(SubjectPrimaryButtonStyle(subject: col))
+                                .disabled(selectedOption == nil)
+                            } else {
+                                Button(practiceIdx + 1 >= pool.count ? "查看本轮结果" : "下一题") {
+                                    if practiceIdx + 1 >= pool.count {
+                                        practiceCompleted = true
+                                    } else {
+                                        practiceIdx += 1
+                                    }
+                                    selectedOption = nil; submitted = false
+                                }
+                                .buttonStyle(SubjectPrimaryButtonStyle(subject: col))
+                            }
                         }
                     }
                 }
@@ -475,22 +536,42 @@ public struct ExamView: View {
                     }
                     .frame(maxWidth: .infinity)
                 } else if let q = currentItem {
+                    let optionLetters = ["A", "B", "C", "D"]
                     PaperCard(padding: 26) {
                         VStack(alignment: .leading, spacing: 18) {
-                            HStack {
+                            HStack(spacing: 8) {
                                 Text("第 \(currentIdx + 1) / \(items.count) 题").font(SeptemFonts.mono(13, weight: .semibold)).foregroundStyle(SeptemPalette.muted)
                                 SubjectCapsule(title: q.typeLabel, subject: col)
+                                Text(q.difficultyLabel)
+                                    .font(SeptemFonts.mono(11, weight: .semibold))
+                                    .foregroundStyle(q.difficulty >= 4 ? SeptemPalette.error : SeptemPalette.ink2)
+                                    .padding(.horizontal, 8).padding(.vertical, 3)
+                                    .background(q.difficulty >= 4 ? SeptemPalette.errorTint : SeptemPalette.panel2)
+                                    .clipShape(Capsule())
                                 Spacer()
+                                Text(q.provenanceText)
+                                    .font(SeptemFonts.ui(11.5, weight: q.isRealExamAdapted ? .semibold : .regular))
+                                    .foregroundStyle(q.isRealExamAdapted ? col.deep : SeptemPalette.muted)
+                                    .padding(.horizontal, 9).padding(.vertical, 3)
+                                    .background(q.isRealExamAdapted ? col.tint : SeptemPalette.panel2)
+                                    .clipShape(Capsule())
                             }
                             Text(q.stem).font(SeptemFonts.ui(18, weight: .medium))
                             VStack(spacing: 10) {
-                                ForEach(q.options, id: \.self) { opt in
+                                ForEach(Array(q.options.enumerated()), id: \.offset) { optIdx, opt in
+                                    let letter = optIdx < optionLetters.count ? optionLetters[optIdx] : "\(optIdx + 1)"
                                     let sel = answers[q.id] == opt
                                     Button {
                                         answers[q.id] = opt
                                         saveCheckpoint()
                                     } label: {
-                                        HStack {
+                                        HStack(spacing: 10) {
+                                            Text(letter)
+                                                .font(SeptemFonts.mono(12, weight: .bold))
+                                                .foregroundStyle(sel ? col.deep : SeptemPalette.muted)
+                                                .frame(width: 24, height: 24)
+                                                .background(sel ? col.main.opacity(0.28) : SeptemPalette.panel2)
+                                                .clipShape(Circle())
                                             Text(opt).font(SeptemFonts.ui(14.5)).foregroundStyle(SeptemPalette.ink)
                                             Spacer()
                                             if sel { Text("已选").font(SeptemFonts.ui(12, weight: .semibold)).foregroundStyle(col.deep) }

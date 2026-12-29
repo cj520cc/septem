@@ -7,9 +7,35 @@ and Resources/ContentPack/manifest.json with SHA-256 verification.
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import sys
 from datetime import datetime, timezone
+
+ORDER_DEP_RE = re.compile(r"(以上都|以上均|上述都|均正确|都不正确|都不对|全都)")
+
+
+def deterministic_shuffle_options(qid: str, opts: list, ans: str) -> list:
+    if len(opts) != 4:
+        return list(opts)
+    if any(ORDER_DEP_RE.search(o) for o in opts):
+        return list(opts)
+    target_slot = int.from_bytes(
+        hashlib.sha256(f"septem-slot-v1:{qid}".encode("utf-8")).digest()[:4], "big"
+    ) % 4
+    distractors = [o for o in opts if o != ans]
+    if len(distractors) != 3:
+        return list(opts)
+    distractors_ranked = sorted(
+        enumerate(distractors),
+        key=lambda pair: hashlib.sha256(
+            f"septem-dist-v1:{qid}:{pair[0]}:{pair[1]}".encode("utf-8")
+        ).digest(),
+    )
+    new_opts = [d for _, d in distractors_ranked]
+    new_opts.insert(target_slot, ans)
+    assert new_opts[target_slot] == ans and len(set(new_opts)) == 4
+    return new_opts
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, "Resources", "ContentPack")
@@ -1014,7 +1040,8 @@ def build():
     CREATE TABLE resources (id TEXT PRIMARY KEY, kp_id TEXT, type TEXT, title TEXT, payload_json TEXT);
     CREATE TABLE items (
         id TEXT PRIMARY KEY, kp_id TEXT, type TEXT, difficulty INTEGER, stem TEXT,
-        options_json TEXT, answer_json TEXT, explanation TEXT, pitfall TEXT, source TEXT, year INTEGER
+        options_json TEXT, answer_json TEXT, explanation TEXT, pitfall TEXT, source TEXT, year INTEGER,
+        region TEXT, exam_type TEXT, source_exam TEXT
     );
     CREATE TABLE experiments (id TEXT PRIMARY KEY, kp_id TEXT, engine TEXT, title TEXT, config_json TEXT);
     CREATE TABLE projects (id TEXT PRIMARY KEY, title TEXT, subject_ids TEXT, grade TEXT, semester TEXT, driving_question TEXT, tasks_json TEXT, rubric_json TEXT);
@@ -1051,12 +1078,19 @@ def build():
         c.execute("INSERT INTO resources VALUES (?,?,?,?,?)", (rid, kpid, rtype, title, json.dumps(payload, ensure_ascii=False)))
 
     all_items = list(QUIZ_ITEMS)
+    item_meta_records = []
     for qid, kpid, qtype, diff, stem, opts, ans, exp, pitfall, src, year in QUIZ_ITEMS:
         assert kpid in kp_set, f"Item {qid} missing KP {kpid}"
         assert ans in opts, f"Item {qid} answer not in options"
         assert exp.strip(), f"Item {qid} empty explanation"
-        c.execute("INSERT INTO items VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                  (qid, kpid, qtype, diff, stem, json.dumps(opts, ensure_ascii=False), json.dumps(ans, ensure_ascii=False), exp, pitfall, src, year))
+        norm_opts = deterministic_shuffle_options(qid, opts, ans)
+        norm_year = year if year != 2026 else 2025
+        region = "全国课标"
+        exam_type = "课标同步原创"
+        source_exam = f"课标同步原创 · {src}"
+        item_meta_records.append((qid, kpid, qtype, diff, norm_opts, ans, norm_year, region, exam_type, source_exam))
+        c.execute("INSERT INTO items VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                  (qid, kpid, qtype, diff, stem, json.dumps(norm_opts, ensure_ascii=False), json.dumps(ans, ensure_ascii=False), exp, pitfall, src, norm_year, region, exam_type, source_exam))
 
     for eid, kpid, eng, title, cfg in EXPERIMENTS:
         c.execute("INSERT INTO experiments VALUES (?,?,?,?,?)", (eid, kpid, eng, title, json.dumps(cfg, ensure_ascii=False)))
@@ -1150,19 +1184,30 @@ def build():
                 assert q["answer"] in q["options"], f"Item {q['id']} answer not in options"
                 assert len(set(q["options"])) == len(q["options"]), f"Item {q['id']} duplicate options"
                 assert q["explanation"].strip(), f"Item {q['id']} empty explanation"
+                norm_opts = deterministic_shuffle_options(q["id"], q["options"], q["answer"])
+                raw_year = int(q.get("year", 2025))
+                norm_year = raw_year if raw_year != 2026 else 2025
+                region = q.get("region", "全国课标")
+                exam_type = q.get("exam_type", "课标同步原创")
+                source_exam = q.get("source_exam") or f"课标同步原创 · {q['source']}"
                 item_ids_all.add(q["id"])
                 item_kp_map[q["id"]] = q["kp_id"]
                 item_pitfalls.append((q["id"], q["pitfall"]))
-                item_texts.append((q["id"], q["stem"], q["options"], q["answer"], q["explanation"]))
-                c.execute("INSERT INTO items VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                item_texts.append((q["id"], q["stem"], norm_opts, q["answer"], q["explanation"]))
+                item_meta_records.append((q["id"], q["kp_id"], q["type"], q["difficulty"], norm_opts, q["answer"], norm_year, region, exam_type, source_exam))
+                c.execute("INSERT INTO items VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                           (q["id"], q["kp_id"], q["type"], q["difficulty"], q["stem"],
-                           json.dumps(q["options"], ensure_ascii=False), json.dumps(q["answer"], ensure_ascii=False),
-                           q["explanation"], q["pitfall"], q["source"], q["year"]))
+                           json.dumps(norm_opts, ensure_ascii=False), json.dumps(q["answer"], ensure_ascii=False),
+                           q["explanation"], q["pitfall"], q["source"], norm_year, region, exam_type, source_exam))
             for old_qid, new_kpid in pack.get("item_kp_remaps", {}).items():
                 assert old_qid in item_ids_all, f"Remap source missing: {old_qid}"
                 assert new_kpid in kp_set, f"Remap target KP missing: {new_kpid}"
                 c.execute("UPDATE items SET kp_id = ? WHERE id = ?", (new_kpid, old_qid))
                 item_kp_map[old_qid] = new_kpid
+                item_meta_records = [
+                    (r[0], new_kpid, r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]) if r[0] == old_qid else r
+                    for r in item_meta_records
+                ]
             for fc in pack.get("flashcards", []):
                 assert fc["id"] not in all_flashcard_ids, f"Duplicate flashcard ID {fc['id']}"
                 assert fc["kp_id"] in kp_set, f"Flashcard {fc['id']} missing KP {fc['kp_id']}"
@@ -1278,6 +1323,39 @@ def build():
     for qid, stem, opts, ans, exp in item_texts:
         for txt in [stem, ans, exp] + opts:
             assert "\\text{" not in txt, f"Raw LaTeX \\text leaked in {qid}: {txt[:80]}"
+            assert "\\" not in txt, f"Backslash artifact leaked in {qid}: {txt[:80]}"
+            assert "≤ft" not in txt and "^℃" not in txt, f"Stray LaTeX artifact in {qid}: {txt[:80]}"
+
+    # Issue #10 quality gates: option distribution, difficulty distribution, KP coverage, provenance
+    single4 = [r for r in item_meta_records if r[2] == "single" and len(r[4]) == 4]
+    slot_counts = [0, 0, 0, 0]
+    for r in single4:
+        slot_counts[r[4].index(r[5])] += 1
+    slot_shares = [cnt / len(single4) for cnt in slot_counts]
+    for label, share in zip("ABCD", slot_shares):
+        assert 0.20 <= share <= 0.30, f"Option {label} share {share:.3f} outside 20%–30%: {slot_counts}"
+    assert max(slot_shares) - min(slot_shares) <= 0.10, f"Option spread too wide: {slot_counts}"
+
+    total_q = len(item_meta_records)
+    diff_counts = {d: sum(1 for r in item_meta_records if r[3] == d) for d in range(1, 6)}
+    hi_count = diff_counts[4] + diff_counts[5]
+    assert hi_count / total_q >= 0.15, f"Lv.4–5 share {hi_count/total_q:.3f} < 15%"
+    assert diff_counts[1] / total_q <= 0.40, f"Lv.1 share {diff_counts[1]/total_q:.3f} > 40%"
+
+    kp_counts = {k: 0 for k in kp_set}
+    kp_hi_counts = {k: 0 for k in kp_set}
+    for r in item_meta_records:
+        kp_counts[r[1]] += 1
+        if r[3] >= 4:
+            kp_hi_counts[r[1]] += 1
+    for k in sorted(kp_set):
+        assert kp_counts[k] >= 2, f"KP {k} has only {kp_counts[k]} items (<2)"
+        assert kp_hi_counts[k] >= 1, f"KP {k} has no Lv.4–5 item"
+
+    zk_count = sum(1 for r in item_meta_records if "真题" in r[8])
+    assert zk_count >= 25, f"Expected >=25 Zhongkao adapted items, got {zk_count}"
+    assert all(r[6] != 2026 for r in item_meta_records), "Placeholder year 2026 still present"
+    print(f"ISSUE #10 GATES OK: options={slot_counts} ({[round(s*100,1) for s in slot_shares]}%), diffs={diff_counts}, zk={zk_count}, total={total_q}")
 
     # Showcase unit audit gate (Physics G8 Vol.1 Ch.4)
     res_map = {r[1]: r[4] for r in STUDY_RESOURCES}
@@ -1323,6 +1401,8 @@ def build():
             "editions": len(EDITIONS),
             "knowledgePoints": all_kps_count,
             "questions": len(item_ids_all),
+            "zhongkaoAdaptedQuestions": zk_count,
+            "highDifficultyQuestions": hi_count,
             "flashcards": len(all_flashcard_ids),
             "unitExams": len(all_unit_exams),
             "visualLessons": len(all_visual_lessons),

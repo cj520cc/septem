@@ -172,6 +172,31 @@ public struct QuizItem: Codable, Identifiable, Sendable {
     public let pitfall: String
     public let source: String
     public let year: Int
+    public let region: String
+    public let examType: String
+    public let sourceExam: String
+
+    public init(
+        id: String, kpId: String, type: String, difficulty: Int, stem: String,
+        options: [String], answer: String, explanation: String, pitfall: String,
+        source: String, year: Int,
+        region: String = "全国课标", examType: String = "课标同步原创", sourceExam: String = ""
+    ) {
+        self.id = id
+        self.kpId = kpId
+        self.type = type
+        self.difficulty = difficulty
+        self.stem = stem
+        self.options = options
+        self.answer = answer
+        self.explanation = explanation
+        self.pitfall = pitfall
+        self.source = source
+        self.year = year
+        self.region = region
+        self.examType = examType
+        self.sourceExam = sourceExam
+    }
 
     public var typeLabel: String {
         switch type {
@@ -181,6 +206,20 @@ public struct QuizItem: Codable, Identifiable, Sendable {
         case "judge": return "判断"
         default: return "练习"
         }
+    }
+
+    public var difficultyLabel: String {
+        if difficulty >= 4 { return "Lv.\(difficulty) · 拔高" }
+        if difficulty == 3 { return "Lv.3 · 中档" }
+        return "Lv.\(difficulty) · 基础"
+    }
+
+    public var provenanceText: String {
+        sourceExam.isEmpty ? "\(year) · \(source)" : sourceExam
+    }
+
+    public var isRealExamAdapted: Bool {
+        examType.contains("真题")
     }
 }
 

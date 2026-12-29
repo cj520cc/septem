@@ -97,7 +97,18 @@ public struct WrongAnswersView: View {
                     let subName = SubjectID(rawValue: kp.subjectId)?.displayName ?? ""
                     PaperCard(padding: 20) {
                         VStack(alignment: .leading, spacing: 14) {
-                            SubjectCapsule(title: "\(subName) · \(kp.title)", subject: col)
+                            HStack(spacing: 6) {
+                                SubjectCapsule(title: "\(subName) · \(kp.title)", subject: col)
+                                Text(q.difficultyLabel)
+                                    .font(SeptemFonts.mono(10.5, weight: .semibold))
+                                    .foregroundStyle(q.difficulty >= 4 ? SeptemPalette.error : SeptemPalette.muted)
+                                    .padding(.horizontal, 7).padding(.vertical, 3)
+                                    .background(q.difficulty >= 4 ? SeptemPalette.errorTint : SeptemPalette.panel2)
+                                    .clipShape(Capsule())
+                            }
+                            Text(q.provenanceText)
+                                .font(SeptemFonts.ui(11.5))
+                                .foregroundStyle(q.isRealExamAdapted ? col.deep : SeptemPalette.muted)
                             Text(q.stem).font(SeptemFonts.ui(14.5, weight: .medium)).lineSpacing(4)
 
                             HStack(spacing: 10) {

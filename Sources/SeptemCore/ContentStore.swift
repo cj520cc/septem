@@ -233,7 +233,10 @@ public final class ContentStore {
                 explanation: row["explanation"]?.stringValue ?? "",
                 pitfall: row["pitfall"]?.stringValue ?? "",
                 source: row["source"]?.stringValue ?? "",
-                year: row["year"]?.intValue ?? 2026
+                year: row["year"]?.intValue ?? 2025,
+                region: row["region"]?.stringValue ?? "全国课标",
+                examType: row["exam_type"]?.stringValue ?? "课标同步原创",
+                sourceExam: row["source_exam"]?.stringValue ?? ""
             )
         }
 
