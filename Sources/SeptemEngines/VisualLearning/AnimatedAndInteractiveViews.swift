@@ -2,6 +2,25 @@ import SwiftUI
 import SeptemCore
 import SeptemDesign
 
+public enum VisualSceneRegistry {
+    public static let annotatedScenes: Set<String> = [
+        "poem_lushan", "contour_landforms", "convex_lens_bench", "lab_oxygen_prep",
+        "phy_intro_experiments", "phy_uniform_motion_graphs", "phy_sound_world",
+        "phy_pinhole_shadow", "phy_reflection_gallery", "phy_plane_mirror_gallery",
+        "phy_refraction_gallery", "phy_dispersion_prism", "phy_eye_correction",
+    ]
+    public static let animationScenes: Set<String> = [
+        "lens_dynamic_move", "particle_conservation", "water_cycle",
+        "tense_timeline", "quadratic_vertex_trace",
+        "phy_speed_graph", "phy_melting_boiling_curves",
+    ]
+    public static let interactiveScenes: Set<String> = [
+        "pythagoras_area_proof", "sentence_syntax_tree", "atom_electron_builder",
+        "phy_speed_slope", "phy_sound_wave_lab", "phy_phase_cycle",
+        "phy_ray_optics_lab", "phy_lens_four_cases", "phy_density_lab",
+    ]
+}
+
 public struct AnimatedLearningView: View {
     public let payload: VisualPayload
     public let subjectColor: SubjectColorSet
@@ -73,8 +92,12 @@ public struct AnimatedLearningView: View {
                     TenseTimelineCanvas(t: t)
                 case "quadratic_vertex_trace":
                     QuadraticTraceCanvas(t: t)
+                case "phy_speed_graph":
+                    PhySpeedGraphCanvas(t: t)
+                case "phy_melting_boiling_curves":
+                    PhyMeltingBoilingCurvesCanvas(t: t)
                 default:
-                    LensDynamicCanvas(t: t)
+                    ContentUnavailableView("未注册的动画场景：\(payload.animationSceneId ?? "nil")", systemImage: "exclamationmark.triangle")
                 }
             }
             .frame(height: 258)
@@ -514,8 +537,20 @@ public struct InteractiveDiagramView: View {
                 syntaxTreeView
             case "atom_electron_builder":
                 atomBuilderView
+            case "phy_speed_slope":
+                PhySpeedSlopeLabView(subjectColor: subjectColor)
+            case "phy_sound_wave_lab":
+                PhySoundWaveLabView(subjectColor: subjectColor)
+            case "phy_phase_cycle":
+                PhyPhaseCycleView(subjectColor: subjectColor)
+            case "phy_ray_optics_lab":
+                PhyRayOpticsLabView(subjectColor: subjectColor)
+            case "phy_lens_four_cases":
+                PhyLensFourCasesView(subjectColor: subjectColor)
+            case "phy_density_lab":
+                PhyDensityLabView(subjectColor: subjectColor, initialModule: Int(spec?.defaultA ?? 0))
             default:
-                pythagorasView
+                ContentUnavailableView("未注册的交互场景：\(spec?.sceneId ?? "nil")", systemImage: "exclamationmark.triangle")
             }
         }
     }
@@ -794,7 +829,7 @@ public struct InteractiveDiagramView: View {
     }
 }
 
-private struct PaperSlider: View {
+struct PaperSlider: View {
     @Binding var value: Double
     let range: ClosedRange<Double>
     var step: Double? = nil

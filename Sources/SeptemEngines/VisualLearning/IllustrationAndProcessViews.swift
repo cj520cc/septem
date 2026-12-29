@@ -200,8 +200,26 @@ public struct AnnotatedIllustrationView: View {
             ConvexBenchCanvas()
         case "lab_oxygen_prep":
             OxygenPrepCanvas()
+        case "phy_intro_experiments":
+            PhyIntroExperimentsCanvas()
+        case "phy_uniform_motion_graphs":
+            PhyUniformMotionGraphsCanvas()
+        case "phy_sound_world":
+            PhySoundWorldCanvas()
+        case "phy_pinhole_shadow":
+            PhyPinholeShadowCanvas()
+        case "phy_reflection_gallery":
+            PhyReflectionGalleryCanvas()
+        case "phy_plane_mirror_gallery":
+            PhyPlaneMirrorGalleryCanvas()
+        case "phy_refraction_gallery":
+            PhyRefractionGalleryCanvas()
+        case "phy_dispersion_prism":
+            PhyDispersionPrismCanvas()
+        case "phy_eye_correction":
+            PhyEyeCorrectionCanvas()
         default:
-            LushanSceneCanvas()
+            ContentUnavailableView("未注册的示意图场景：\(sceneId)", systemImage: "exclamationmark.triangle")
         }
     }
 }

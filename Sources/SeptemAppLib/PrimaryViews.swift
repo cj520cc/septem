@@ -110,7 +110,7 @@ public struct HomeView: View {
                             Text("凸透镜成像")
                                 .font(SeptemFonts.ui(26, weight: .semibold))
                                 .foregroundStyle(SeptemPalette.ink)
-                            Text("物理 · 八上 · 第四章")
+                            Text("物理 · 八上 · 第五章")
                                 .font(SeptemFonts.ui(13.5))
                                 .foregroundStyle(SeptemPalette.ink2)
 
@@ -287,7 +287,7 @@ public struct SubjectCenterView: View {
 
                 // Chapters / volumes
                 VStack(alignment: .leading, spacing: 10) {
-                    SectionLabel("教材册次与章节映射 · 共 \(chapters.count) 册")
+                    SectionLabel("教材册次与章节映射 · 共 \(chapters.count) \(subject == .physics ? "章" : "册")")
                     ForEach(chapters) { ch in
                         PaperCard(padding: 18) {
                             VStack(alignment: .leading, spacing: 10) {
@@ -297,7 +297,10 @@ public struct SubjectCenterView: View {
                                     Text(ch.title)
                                         .font(SeptemFonts.ui(15.5, weight: .semibold)).foregroundStyle(SeptemPalette.ink)
                                     Spacer()
-                                    if let unitId = ch.kpIds.first.flatMap({ app.content.knowledgePoint(id: $0)?.unitId }),
+                                    let unitCounts = ch.kpIds.compactMap { app.content.knowledgePoint(id: $0)?.unitId }
+                                        .reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
+                                    let majorityUnitId = unitCounts.max(by: { $0.value < $1.value })?.key ?? ch.kpIds.first.flatMap { app.content.knowledgePoint(id: $0)?.unitId }
+                                    if let unitId = majorityUnitId,
                                        let chExam = app.content.unitExams(forSubject: subject.rawValue).first(where: { $0.unitId == unitId }) {
                                         Button("单元测") {
                                             app.route = .exam(subjectId: subject.rawValue, title: chExam.title, unitExamId: chExam.id)

@@ -1026,27 +1026,27 @@ def build():
     c.executescript("""
     CREATE TABLE subjects (id TEXT PRIMARY KEY, name TEXT, accent TEXT, deep TEXT, tint TEXT, sort INTEGER);
     CREATE TABLE domains (id TEXT PRIMARY KEY, subject_id TEXT, name TEXT, sort INTEGER);
-    CREATE TABLE units (id TEXT PRIMARY KEY, subject_id TEXT, domain_id TEXT, title TEXT, grade TEXT, semester TEXT, sort INTEGER);
+    CREATE TABLE units (id TEXT PRIMARY KEY, subject_id TEXT, domain_id TEXT, title TEXT, grade TEXT, semester TEXT, sort INTEGER, is_archived INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE knowledge_points (
         id TEXT PRIMARY KEY, subject_id TEXT, domain_id TEXT, unit_id TEXT,
         code TEXT, title TEXT, standard_ref TEXT, literacy_tags TEXT,
         content_requirement TEXT, academic_requirement TEXT, difficulty INTEGER,
-        grade_band TEXT, sort INTEGER
+        grade_band TEXT, sort INTEGER, is_archived INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE kp_edges (from_kp TEXT, to_kp TEXT, type TEXT, PRIMARY KEY (from_kp, to_kp, type));
     CREATE TABLE textbook_editions (id TEXT PRIMARY KEY, subject_id TEXT, name TEXT, publisher TEXT);
-    CREATE TABLE textbook_chapters (id TEXT PRIMARY KEY, edition_id TEXT, grade TEXT, semester TEXT, chapter_no TEXT, title TEXT, sort INTEGER);
+    CREATE TABLE textbook_chapters (id TEXT PRIMARY KEY, edition_id TEXT, grade TEXT, semester TEXT, chapter_no TEXT, title TEXT, sort INTEGER, is_archived INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE chapter_kp_map (chapter_id TEXT, kp_id TEXT, PRIMARY KEY (chapter_id, kp_id));
     CREATE TABLE resources (id TEXT PRIMARY KEY, kp_id TEXT, type TEXT, title TEXT, payload_json TEXT);
     CREATE TABLE items (
         id TEXT PRIMARY KEY, kp_id TEXT, type TEXT, difficulty INTEGER, stem TEXT,
         options_json TEXT, answer_json TEXT, explanation TEXT, pitfall TEXT, source TEXT, year INTEGER,
-        region TEXT, exam_type TEXT, source_exam TEXT
+        region TEXT, exam_type TEXT, source_exam TEXT, is_archived INTEGER NOT NULL DEFAULT 0
     );
-    CREATE TABLE experiments (id TEXT PRIMARY KEY, kp_id TEXT, engine TEXT, title TEXT, config_json TEXT);
+    CREATE TABLE experiments (id TEXT PRIMARY KEY, kp_id TEXT, engine TEXT, title TEXT, config_json TEXT, is_archived INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE projects (id TEXT PRIMARY KEY, title TEXT, subject_ids TEXT, grade TEXT, semester TEXT, driving_question TEXT, tasks_json TEXT, rubric_json TEXT);
     CREATE TABLE flashcards (id TEXT PRIMARY KEY, kp_id TEXT, front TEXT, back TEXT, hint TEXT);
-    CREATE TABLE unit_exams (id TEXT PRIMARY KEY, subject_id TEXT, unit_id TEXT, title TEXT, duration_min INTEGER, item_ids_json TEXT);
+    CREATE TABLE unit_exams (id TEXT PRIMARY KEY, subject_id TEXT, unit_id TEXT, title TEXT, duration_min INTEGER, item_ids_json TEXT, is_archived INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE visual_lessons (
         id TEXT PRIMARY KEY, kp_id TEXT, subject_id TEXT, kind TEXT,
         title TEXT, subtitle TEXT, summary TEXT, sort INTEGER,
@@ -1057,8 +1057,8 @@ def build():
 
     c.executemany("INSERT INTO subjects VALUES (?,?,?,?,?,?)", SUBJECTS)
     c.executemany("INSERT INTO domains VALUES (?,?,?,?)", DOMAINS)
-    c.executemany("INSERT INTO units VALUES (?,?,?,?,?,?,?)", UNITS)
-    c.executemany("INSERT INTO knowledge_points VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", KNOWLEDGE_POINTS)
+    c.executemany("INSERT INTO units VALUES (?,?,?,?,?,?,?,0)", UNITS)
+    c.executemany("INSERT INTO knowledge_points VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,0)", KNOWLEDGE_POINTS)
     c.executemany("INSERT INTO kp_edges VALUES (?,?,?)", KP_EDGES)
     c.executemany("INSERT INTO textbook_editions VALUES (?,?,?,?)", EDITIONS)
 
@@ -1068,7 +1068,7 @@ def build():
     for i, (ed_id, grade, sem, ch_no, title, kps) in enumerate(VOLUME_DEFS):
         ch_id = f"{ed_id}.{i+1}"
         all_chapters.append((ch_id, ed_id, grade, sem, ch_no, title, i + 1))
-        c.execute("INSERT INTO textbook_chapters VALUES (?,?,?,?,?,?,?)", (ch_id, ed_id, grade, sem, ch_no, title, i + 1))
+        c.execute("INSERT INTO textbook_chapters VALUES (?,?,?,?,?,?,?,0)", (ch_id, ed_id, grade, sem, ch_no, title, i + 1))
         for kp in kps:
             assert kp in kp_set, f"Missing KP {kp}"
             c.execute("INSERT OR IGNORE INTO chapter_kp_map VALUES (?,?)", (ch_id, kp))
@@ -1089,11 +1089,11 @@ def build():
         exam_type = "课标同步原创"
         source_exam = f"课标同步原创 · {src}"
         item_meta_records.append((qid, kpid, qtype, diff, norm_opts, ans, norm_year, region, exam_type, source_exam))
-        c.execute("INSERT INTO items VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        c.execute("INSERT INTO items VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)",
                   (qid, kpid, qtype, diff, stem, json.dumps(norm_opts, ensure_ascii=False), json.dumps(ans, ensure_ascii=False), exp, pitfall, src, norm_year, region, exam_type, source_exam))
 
     for eid, kpid, eng, title, cfg in EXPERIMENTS:
-        c.execute("INSERT INTO experiments VALUES (?,?,?,?,?)", (eid, kpid, eng, title, json.dumps(cfg, ensure_ascii=False)))
+        c.execute("INSERT INTO experiments VALUES (?,?,?,?,?,0)", (eid, kpid, eng, title, json.dumps(cfg, ensure_ascii=False)))
 
     all_projects = list(PROJECTS)
     for pid, title, sids, grade, sem, dq, tasks, rubric in PROJECTS:
@@ -1119,7 +1119,7 @@ def build():
     ]
     all_unit_exams = list(UNIT_EXAMS)
     for ex_id, sid, uid, title, dur, qids in UNIT_EXAMS:
-        c.execute("INSERT INTO unit_exams VALUES (?,?,?,?,?,?)",
+        c.execute("INSERT INTO unit_exams VALUES (?,?,?,?,?,?,0)",
                   (ex_id, sid, uid, title, dur, json.dumps(qids, ensure_ascii=False)))
 
     # =========================================================================
@@ -1154,12 +1154,12 @@ def build():
             for d in pack.get("domains", []):
                 c.execute("INSERT OR IGNORE INTO domains VALUES (?,?,?,?)", (d["id"], d["subject_id"], d["name"], d["sort"]))
             for u in pack.get("units", []):
-                c.execute("INSERT OR IGNORE INTO units VALUES (?,?,?,?,?,?,?)", (u["id"], u["subject_id"], u["domain_id"], u["title"], u["grade"], u["semester"], u["sort"]))
+                c.execute("INSERT OR IGNORE INTO units VALUES (?,?,?,?,?,?,?,0)", (u["id"], u["subject_id"], u["domain_id"], u["title"], u["grade"], u["semester"], u["sort"]))
             for kp in pack.get("knowledge_points", []):
                 assert kp["id"] not in kp_set, f"Duplicate KP ID {kp['id']} in {fname}"
                 kp_set.add(kp["id"])
                 all_kps_count += 1
-                c.execute("INSERT INTO knowledge_points VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                c.execute("INSERT INTO knowledge_points VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,0)",
                           (kp["id"], kp["subject_id"], kp["domain_id"], kp["unit_id"], kp["code"], kp["title"],
                            kp["standard_ref"], kp["literacy_tags"], kp["content_requirement"], kp["academic_requirement"],
                            kp["difficulty"], kp["grade_band"], kp["sort"]))
@@ -1169,7 +1169,7 @@ def build():
                 c.execute("INSERT OR IGNORE INTO kp_edges VALUES (?,?,?)", (e["from_kp"], e["to_kp"], e["type"]))
             for ch in pack.get("textbook_chapters", []):
                 all_chapters.append((ch["id"], ch["edition_id"], ch["grade"], ch["semester"], ch["chapter_no"], ch["title"], ch["sort"]))
-                c.execute("INSERT OR REPLACE INTO textbook_chapters VALUES (?,?,?,?,?,?,?)",
+                c.execute("INSERT OR REPLACE INTO textbook_chapters VALUES (?,?,?,?,?,?,?,0)",
                           (ch["id"], ch["edition_id"], ch["grade"], ch["semester"], ch["chapter_no"], ch["title"], ch["sort"]))
                 for kpid in ch["kp_ids"]:
                     assert kpid in kp_set, f"Chapter {ch['id']} missing KP {kpid}"
@@ -1195,7 +1195,7 @@ def build():
                 item_pitfalls.append((q["id"], q["pitfall"]))
                 item_texts.append((q["id"], q["stem"], norm_opts, q["answer"], q["explanation"]))
                 item_meta_records.append((q["id"], q["kp_id"], q["type"], q["difficulty"], norm_opts, q["answer"], norm_year, region, exam_type, source_exam))
-                c.execute("INSERT INTO items VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                c.execute("INSERT INTO items VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)",
                           (q["id"], q["kp_id"], q["type"], q["difficulty"], q["stem"],
                            json.dumps(norm_opts, ensure_ascii=False), json.dumps(q["answer"], ensure_ascii=False),
                            q["explanation"], q["pitfall"], q["source"], norm_year, region, exam_type, source_exam))
@@ -1216,8 +1216,47 @@ def build():
                           (fc["id"], fc["kp_id"], fc["front"], fc["back"], fc["hint"]))
             for ex in pack.get("unit_exams", []):
                 all_unit_exams.append((ex["id"], ex["subject_id"], ex["unit_id"], ex["title"], ex["duration_min"], ex["item_ids"]))
-                c.execute("INSERT OR REPLACE INTO unit_exams VALUES (?,?,?,?,?,?)",
+                c.execute("INSERT OR REPLACE INTO unit_exams VALUES (?,?,?,?,?,?,0)",
                           (ex["id"], ex["subject_id"], ex["unit_id"], ex["title"], ex["duration_min"], json.dumps(ex["item_ids"], ensure_ascii=False)))
+            # Issue #11 reversible reorder & archive overrides
+            for uo in pack.get("unit_overrides", []):
+                c.execute("INSERT OR REPLACE INTO units VALUES (?,?,?,?,?,?,?,?)",
+                          (uo["id"], uo["subject_id"], uo["domain_id"], uo["title"], uo["grade"], uo["semester"], uo["sort"], uo.get("is_archived", 0)))
+            for ko in pack.get("kp_overrides", []):
+                assert ko["id"] in kp_set, f"kp_override missing KP {ko['id']}"
+                c.execute("UPDATE knowledge_points SET unit_id=?, code=?, title=?, sort=?, is_archived=? WHERE id=?",
+                          (ko["unit_id"], ko["code"], ko["title"], ko["sort"], ko.get("is_archived", 0), ko["id"]))
+            for co in pack.get("chapter_overrides", []):
+                all_chapters = [ch for ch in all_chapters if ch[0] != co["id"]]
+                all_chapters.append((co["id"], co["edition_id"], co["grade"], co["semester"], co["chapter_no"], co["title"], co["sort"]))
+                c.execute("INSERT OR REPLACE INTO textbook_chapters VALUES (?,?,?,?,?,?,?,?)",
+                          (co["id"], co["edition_id"], co["grade"], co["semester"], co["chapter_no"], co["title"], co["sort"], co.get("is_archived", 0)))
+                c.execute("DELETE FROM chapter_kp_map WHERE chapter_id = ?", (co["id"],))
+                for kpid in co["kp_ids"]:
+                    assert kpid in kp_set, f"chapter_override {co['id']} missing KP {kpid}"
+                    c.execute("INSERT OR IGNORE INTO chapter_kp_map VALUES (?,?)", (co["id"], kpid))
+            for eo in pack.get("exam_overrides", []):
+                all_unit_exams = [ex for ex in all_unit_exams if ex[0] != eo["id"]]
+                all_unit_exams.append((eo["id"], eo["subject_id"], eo["unit_id"], eo["title"], eo["duration_min"], eo["item_ids"]))
+                c.execute("INSERT OR REPLACE INTO unit_exams VALUES (?,?,?,?,?,?,?)",
+                          (eo["id"], eo["subject_id"], eo["unit_id"], eo["title"], eo["duration_min"], json.dumps(eo["item_ids"], ensure_ascii=False), eo.get("is_archived", 0)))
+            for xo in pack.get("experiment_overrides", []):
+                assert xo["kp_id"] in kp_set, f"experiment_override {xo['id']} missing KP {xo['kp_id']}"
+                c.execute("INSERT OR REPLACE INTO experiments VALUES (?,?,?,?,?,?)",
+                          (xo["id"], xo["kp_id"], xo["engine"], xo["title"], json.dumps(xo["config"], ensure_ascii=False), xo.get("is_archived", 0)))
+            arch = pack.get("archive")
+            if arch:
+                for uid in arch.get("units", []):
+                    c.execute("UPDATE units SET is_archived = 1 WHERE id = ?", (uid,))
+                for kpid in arch.get("knowledge_points", []):
+                    c.execute("UPDATE knowledge_points SET is_archived = 1 WHERE id = ?", (kpid,))
+                    c.execute("UPDATE items SET is_archived = 1 WHERE kp_id = ?", (kpid,))
+                for chid in arch.get("textbook_chapters", []):
+                    c.execute("UPDATE textbook_chapters SET is_archived = 1 WHERE id = ?", (chid,))
+                for exid in arch.get("unit_exams", []):
+                    c.execute("UPDATE unit_exams SET is_archived = 1 WHERE id = ?", (exid,))
+                for expid in arch.get("experiments", []):
+                    c.execute("UPDATE experiments SET is_archived = 1 WHERE id = ?", (expid,))
             for pr in pack.get("projects", []):
                 all_projects.append((pr["id"], pr["title"], pr["subject_ids"], pr["grade"], pr["semester"], pr["driving_question"], pr["tasks"], pr["rubric"]))
                 c.execute("INSERT OR REPLACE INTO projects VALUES (?,?,?,?,?,?,?,?)",
@@ -1299,6 +1338,12 @@ def build():
     for k, v in datasets.items():
         c.execute("INSERT INTO datasets VALUES (?,?)", (k, json.dumps(v, ensure_ascii=False)))
 
+    # Query active counts before closing DB so Issue #10 gates run on active items & KPs
+    active_kp_set = {r[0] for r in c.execute("SELECT id FROM knowledge_points WHERE is_archived = 0").fetchall()}
+    active_item_ids = {r[0] for r in c.execute("SELECT id FROM items WHERE is_archived = 0").fetchall()}
+    active_exam_count = c.execute("SELECT COUNT(*) FROM unit_exams WHERE is_archived = 0").fetchone()[0]
+    active_exp_count = c.execute("SELECT COUNT(*) FROM experiments WHERE is_archived = 0").fetchone()[0]
+
     conn.commit()
     conn.close()
 
@@ -1326,8 +1371,9 @@ def build():
             assert "\\" not in txt, f"Backslash artifact leaked in {qid}: {txt[:80]}"
             assert "≤ft" not in txt and "^℃" not in txt, f"Stray LaTeX artifact in {qid}: {txt[:80]}"
 
-    # Issue #10 quality gates: option distribution, difficulty distribution, KP coverage, provenance
-    single4 = [r for r in item_meta_records if r[2] == "single" and len(r[4]) == 4]
+    # Issue #10 quality gates: option distribution, difficulty distribution, KP coverage, provenance (on active items & KPs)
+    active_meta = [r for r in item_meta_records if r[0] in active_item_ids]
+    single4 = [r for r in active_meta if r[2] == "single" and len(r[4]) == 4]
     slot_counts = [0, 0, 0, 0]
     for r in single4:
         slot_counts[r[4].index(r[5])] += 1
@@ -1336,26 +1382,26 @@ def build():
         assert 0.20 <= share <= 0.30, f"Option {label} share {share:.3f} outside 20%–30%: {slot_counts}"
     assert max(slot_shares) - min(slot_shares) <= 0.10, f"Option spread too wide: {slot_counts}"
 
-    total_q = len(item_meta_records)
-    diff_counts = {d: sum(1 for r in item_meta_records if r[3] == d) for d in range(1, 6)}
+    total_q = len(active_meta)
+    diff_counts = {d: sum(1 for r in active_meta if r[3] == d) for d in range(1, 6)}
     hi_count = diff_counts[4] + diff_counts[5]
     assert hi_count / total_q >= 0.15, f"Lv.4–5 share {hi_count/total_q:.3f} < 15%"
     assert diff_counts[1] / total_q <= 0.40, f"Lv.1 share {diff_counts[1]/total_q:.3f} > 40%"
 
-    kp_counts = {k: 0 for k in kp_set}
-    kp_hi_counts = {k: 0 for k in kp_set}
-    for r in item_meta_records:
+    kp_counts = {k: 0 for k in active_kp_set}
+    kp_hi_counts = {k: 0 for k in active_kp_set}
+    for r in active_meta:
         kp_counts[r[1]] += 1
         if r[3] >= 4:
             kp_hi_counts[r[1]] += 1
-    for k in sorted(kp_set):
+    for k in sorted(active_kp_set):
         assert kp_counts[k] >= 2, f"KP {k} has only {kp_counts[k]} items (<2)"
         assert kp_hi_counts[k] >= 1, f"KP {k} has no Lv.4–5 item"
 
-    zk_count = sum(1 for r in item_meta_records if "真题" in r[8])
+    zk_count = sum(1 for r in active_meta if "真题" in r[8])
     assert zk_count >= 25, f"Expected >=25 Zhongkao adapted items, got {zk_count}"
-    assert all(r[6] != 2026 for r in item_meta_records), "Placeholder year 2026 still present"
-    print(f"ISSUE #10 GATES OK: options={slot_counts} ({[round(s*100,1) for s in slot_shares]}%), diffs={diff_counts}, zk={zk_count}, total={total_q}")
+    assert all(r[6] != 2026 for r in active_meta), "Placeholder year 2026 still present"
+    print(f"ISSUE #10 GATES OK (active): options={slot_counts} ({[round(s*100,1) for s in slot_shares]}%), diffs={diff_counts}, zk={zk_count}, active_total={total_q}, active_kps={len(active_kp_set)}")
 
     # Showcase unit audit gate (Physics G8 Vol.1 Ch.4)
     res_map = {r[1]: r[4] for r in STUDY_RESOURCES}
@@ -1400,13 +1446,17 @@ def build():
             "primaryVolumes": primary_vols,
             "editions": len(EDITIONS),
             "knowledgePoints": all_kps_count,
+            "activeKnowledgePoints": len(active_kp_set),
             "questions": len(item_ids_all),
+            "activeQuestions": len(active_item_ids),
             "zhongkaoAdaptedQuestions": zk_count,
             "highDifficultyQuestions": hi_count,
             "flashcards": len(all_flashcard_ids),
             "unitExams": len(all_unit_exams),
+            "activeUnitExams": active_exam_count,
             "visualLessons": len(all_visual_lessons),
             "experiments": len(EXPERIMENTS),
+            "activeExperiments": active_exp_count,
             "projects": len(all_projects),
             "poems": len(POEMS),
             "masterpieces": len(all_masterpieces),

@@ -50,10 +50,13 @@ public final class ContentStore {
     public let ipaGroups: [IPAGroup]
     public let shadowSentences: [ShadowSentence]
 
+    public let archivedKPIds: Set<String>
+    public let archivedItemIds: Set<String>
     private let kpById: [String: KnowledgePoint]
     private let itemById: [String: QuizItem]
     private let resourceByKP: [String: StudyResource]
     private let visualLessonsByKP: [String: [VisualLesson]]
+    private let unitSortById: [String: Int]
 
     public static func locateContentPackDirectory() -> URL? {
         let fm = FileManager.default
@@ -133,7 +136,7 @@ public final class ContentStore {
             )
         }
 
-        self.units = try db.query("SELECT * FROM units ORDER BY sort ASC").map {
+        self.units = try db.query("SELECT * FROM units WHERE COALESCE(is_archived, 0) = 0 ORDER BY sort ASC").map {
             UnitInfo(
                 id: $0["id"]?.stringValue ?? "",
                 subjectId: $0["subject_id"]?.stringValue ?? "",
@@ -145,7 +148,19 @@ public final class ContentStore {
             )
         }
 
-        self.knowledgePoints = try db.query("SELECT * FROM knowledge_points ORDER BY subject_id, sort ASC").map {
+        let unitSortMap = Dictionary(uniqueKeysWithValues: units.map { ($0.id, $0.sort) })
+        self.unitSortById = unitSortMap
+
+        self.archivedKPIds = Set(
+            ((try? db.query("SELECT id FROM knowledge_points WHERE COALESCE(is_archived, 0) = 1")) ?? [])
+                .compactMap { $0["id"]?.stringValue }
+        )
+        self.archivedItemIds = Set(
+            ((try? db.query("SELECT id FROM items WHERE COALESCE(is_archived, 0) = 1")) ?? [])
+                .compactMap { $0["id"]?.stringValue }
+        )
+
+        self.knowledgePoints = try db.query("SELECT * FROM knowledge_points WHERE COALESCE(is_archived, 0) = 0 ORDER BY subject_id, sort ASC").map {
             let tagsRaw = $0["literacy_tags"]?.stringValue ?? ""
             return KnowledgePoint(
                 id: $0["id"]?.stringValue ?? "",
@@ -162,7 +177,17 @@ public final class ContentStore {
                 gradeBand: $0["grade_band"]?.stringValue ?? "",
                 sort: $0["sort"]?.intValue ?? 0
             )
+        }.sorted { lhs, rhs in
+            if lhs.subjectId != rhs.subjectId { return lhs.subjectId < rhs.subjectId }
+            let lu = unitSortMap[lhs.unitId] ?? Int.max
+            let ru = unitSortMap[rhs.unitId] ?? Int.max
+            if lu != ru { return lu < ru }
+            if lhs.sort != rhs.sort { return lhs.sort < rhs.sort }
+            return lhs.id < rhs.id
         }
+
+        let activeKPSet = Set(knowledgePoints.map(\.id))
+        let kpMapTmp = Dictionary(uniqueKeysWithValues: knowledgePoints.map { ($0.id, $0) })
 
         self.edges = try db.query("SELECT * FROM kp_edges").map {
             KPEdge(
@@ -170,7 +195,7 @@ public final class ContentStore {
                 toKP: $0["to_kp"]?.stringValue ?? "",
                 type: $0["type"]?.stringValue ?? "prerequisite"
             )
-        }
+        }.filter { activeKPSet.contains($0.fromKP) && activeKPSet.contains($0.toKP) }
 
         self.editions = try db.query("SELECT * FROM textbook_editions").map {
             TextbookEdition(
@@ -186,10 +211,24 @@ public final class ContentStore {
         for r in mapRows {
             let ch = r["chapter_id"]?.stringValue ?? ""
             let kp = r["kp_id"]?.stringValue ?? ""
+            guard activeKPSet.contains(kp) else { continue }
             kpByChapter[ch, default: []].append(kp)
         }
+        for key in kpByChapter.keys {
+            kpByChapter[key]?.sort { lhs, rhs in
+                let lk = kpMapTmp[lhs]
+                let rk = kpMapTmp[rhs]
+                let lu = lk.flatMap { unitSortMap[$0.unitId] } ?? Int.max
+                let ru = rk.flatMap { unitSortMap[$0.unitId] } ?? Int.max
+                if lu != ru { return lu < ru }
+                let ls = lk?.sort ?? Int.max
+                let rs = rk?.sort ?? Int.max
+                if ls != rs { return ls < rs }
+                return lhs < rhs
+            }
+        }
 
-        self.chapters = try db.query("SELECT * FROM textbook_chapters ORDER BY edition_id, sort ASC").map {
+        self.chapters = try db.query("SELECT * FROM textbook_chapters WHERE COALESCE(is_archived, 0) = 0 ORDER BY edition_id, sort ASC").map {
             let chId = $0["id"]?.stringValue ?? ""
             return TextbookChapter(
                 id: chId,
@@ -204,27 +243,30 @@ public final class ContentStore {
         }
 
         self.resources = try db.query("SELECT * FROM resources").compactMap { row in
-            guard let json = row["payload_json"]?.stringValue.data(using: .utf8),
+            guard let kpId = row["kp_id"]?.stringValue, activeKPSet.contains(kpId),
+                  let json = row["payload_json"]?.stringValue.data(using: .utf8),
                   let payload = try? decoder.decode(StudyGuidePayload.self, from: json) else {
                 return nil
             }
             return StudyResource(
                 id: row["id"]?.stringValue ?? "",
-                kpId: row["kp_id"]?.stringValue ?? "",
+                kpId: kpId,
                 type: row["type"]?.stringValue ?? "guide",
                 title: row["title"]?.stringValue ?? "",
                 payload: payload
             )
         }
 
-        self.items = try db.query("SELECT * FROM items").compactMap { row in
+        self.items = try db.query("SELECT * FROM items WHERE COALESCE(is_archived, 0) = 0").compactMap { row in
+            let kpId = row["kp_id"]?.stringValue ?? ""
+            guard activeKPSet.contains(kpId) else { return nil }
             let optsData = (row["options_json"]?.stringValue ?? "[]").data(using: .utf8) ?? Data()
             let ansData = (row["answer_json"]?.stringValue ?? "\"\"").data(using: .utf8) ?? Data()
             let opts = (try? decoder.decode([String].self, from: optsData)) ?? []
             let ans = (try? decoder.decode(String.self, from: ansData)) ?? ""
             return QuizItem(
                 id: row["id"]?.stringValue ?? "",
-                kpId: row["kp_id"]?.stringValue ?? "",
+                kpId: kpId,
                 type: row["type"]?.stringValue ?? "single",
                 difficulty: row["difficulty"]?.intValue ?? 2,
                 stem: row["stem"]?.stringValue ?? "",
@@ -240,17 +282,19 @@ public final class ContentStore {
             )
         }
 
-        self.flashcards = (try? db.query("SELECT * FROM flashcards"))?.map { row in
-            Flashcard(
+        self.flashcards = (try? db.query("SELECT * FROM flashcards"))?.compactMap { row in
+            let kpId = row["kp_id"]?.stringValue ?? ""
+            guard activeKPSet.contains(kpId) else { return nil }
+            return Flashcard(
                 id: row["id"]?.stringValue ?? "",
-                kpId: row["kp_id"]?.stringValue ?? "",
+                kpId: kpId,
                 front: row["front"]?.stringValue ?? "",
                 back: row["back"]?.stringValue ?? "",
                 hint: row["hint"]?.stringValue ?? ""
             )
         } ?? []
 
-        self.unitExams = (try? db.query("SELECT * FROM unit_exams"))?.map { row in
+        self.unitExams = (try? db.query("SELECT * FROM unit_exams WHERE COALESCE(is_archived, 0) = 0"))?.map { row in
             let idsData = (row["item_ids_json"]?.stringValue ?? "[]").data(using: .utf8) ?? Data()
             let ids = (try? decoder.decode([String].self, from: idsData)) ?? []
             return UnitExam(
@@ -264,7 +308,8 @@ public final class ContentStore {
         } ?? []
 
         self.visualLessons = (try? db.query("SELECT * FROM visual_lessons ORDER BY kp_id ASC, sort ASC"))?.compactMap { row in
-            guard let kindRaw = row["kind"]?.stringValue,
+            guard let kpId = row["kp_id"]?.stringValue, activeKPSet.contains(kpId),
+                  let kindRaw = row["kind"]?.stringValue,
                   let kind = VisualKind(rawValue: kindRaw),
                   let payloadData = row["payload_json"]?.stringValue.data(using: .utf8),
                   let payload = try? decoder.decode(VisualPayload.self, from: payloadData) else {
@@ -279,7 +324,7 @@ public final class ContentStore {
             }
             return VisualLesson(
                 id: row["id"]?.stringValue ?? "",
-                kpId: row["kp_id"]?.stringValue ?? "",
+                kpId: kpId,
                 subjectId: row["subject_id"]?.stringValue ?? "",
                 kind: kind,
                 title: row["title"]?.stringValue ?? "",
@@ -292,12 +337,14 @@ public final class ContentStore {
             )
         } ?? []
 
-        self.experiments = try db.query("SELECT * FROM experiments").map { row in
+        self.experiments = try db.query("SELECT * FROM experiments WHERE COALESCE(is_archived, 0) = 0").compactMap { row in
+            let kpId = row["kp_id"]?.stringValue ?? ""
+            guard activeKPSet.contains(kpId) else { return nil }
             let cfgData = (row["config_json"]?.stringValue ?? "{}").data(using: .utf8) ?? Data()
             let cfg = (try? JSONSerialization.jsonObject(with: cfgData) as? [String: Any]) ?? [:]
             return ExperimentConfig(
                 id: row["id"]?.stringValue ?? "",
-                kpId: row["kp_id"]?.stringValue ?? "",
+                kpId: kpId,
                 engine: row["engine"]?.stringValue ?? "",
                 title: row["title"]?.stringValue ?? "",
                 kind: cfg["kind"] as? String ?? ""
@@ -357,7 +404,13 @@ public final class ContentStore {
     public func subject(id: String) -> SubjectInfo? { subjects.first { $0.id == id } }
 
     public func knowledgePoints(forSubject subjectId: String) -> [KnowledgePoint] {
-        knowledgePoints.filter { $0.subjectId == subjectId }
+        knowledgePoints.filter { $0.subjectId == subjectId }.sorted { lhs, rhs in
+            let lu = unitSortById[lhs.unitId] ?? Int.max
+            let ru = unitSortById[rhs.unitId] ?? Int.max
+            if lu != ru { return lu < ru }
+            if lhs.sort != rhs.sort { return lhs.sort < rhs.sort }
+            return lhs.id < rhs.id
+        }
     }
 
     public func items(forSubject subjectId: String) -> [QuizItem] {

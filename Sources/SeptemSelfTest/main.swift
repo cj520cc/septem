@@ -79,11 +79,11 @@ runTest("SM2SchedulerAndMastery") {
 
     let content = try ContentStore(verifyChecksum: true)
     let now: Int64 = 1_000_000
-    let dueRev = ReviewItem(kpId: "phy.kp.pressure", repetitions: 1, easeFactor: 2.5, intervalDays: 1, dueAt: now - 10, lapses: 0)
+    let dueRev = ReviewItem(kpId: "phy.kp.density", repetitions: 1, easeFactor: 2.5, intervalDays: 1, dueAt: now - 10, lapses: 0)
     let weakM = KPMastery(kpId: "math.kp.linear_graph", level: 2, score: 0.5, attempts: 4, correct: 2, lastAt: now - 100, manualOverride: false)
     let recs = MasteryEngine.buildRecommendations(knowledgePoints: content.knowledgePoints, masteryMap: ["math.kp.linear_graph": weakM], reviewQueue: [dueRev], now: now, limit: 3)
     expect(recs.count == 3, "should return 3 recommendations")
-    expect(recs[0].kpId == "phy.kp.pressure", "due review should come first")
+    expect(recs[0].kpId == "phy.kp.density", "due review should come first")
     expect(recs[1].kpId == "math.kp.linear_graph", "weak KP should come second")
 }
 
@@ -94,12 +94,12 @@ runTest("PersistenceBackupAndSnapshot") {
 
     let content = try ContentStore(verifyChecksum: true)
     let store = try UserStore(directory: tmp, content: content, seedDemoIfEmpty: false)
-    guard let q = content.quizItem(id: "q.phy.1") else {
-        expect(false, "missing q.phy.1")
+    guard let q = content.quizItem(id: "q.phy.de.1") else {
+        expect(false, "missing q.phy.de.1")
         return
     }
 
-    let ok = try store.recordAttempt(profileId: "default", item: q, selectedAnswer: "4 Pa")
+    let ok = try store.recordAttempt(profileId: "default", item: q, selectedAnswer: "WRONG_SENTINEL")
     expect(!ok, "wrong answer should return false")
     expect(store.listMistakes(profileId: "default").count == 1, "mistake should be logged")
 
@@ -293,13 +293,20 @@ runTest("Issue1P0FixesAndShowcaseUnit") {
         expect(store.flashcard(forKP: kpId) != nil, "\(kpId) must have flashcard")
     }
 
-    // Unit exam scoping
-    let phyExam = store.unitExam(id: "exam.phy.g8u4")
-    expect(phyExam != nil && (phyExam?.itemIds.count ?? 0) == 12, "exam.phy.g8u4 should have 12 items")
-    let allowedSet = Set(ch4KPs)
-    for qid in phyExam?.itemIds ?? [] {
+    // Unit exam scoping (replaced mixed exam.phy.g8u4 with clean Ch.4 & Ch.5 exams)
+    let ch4LightKPs = Set(["phy.kp.light_straight", "phy.kp.reflection", "phy.kp.plane_mirror", "phy.kp.refraction", "phy.kp.dispersion"])
+    let ch5LensKPs = Set(["phy.kp.lens_basics", "phy.kp.lens_life", "phy.kp.lens", "phy.kp.eye_glasses", "phy.kp.telescope"])
+    let phyLightExam = store.unitExam(id: "exam.phy.g8u4_light")
+    expect(phyLightExam != nil && (phyLightExam?.itemIds.count ?? 0) == 12, "exam.phy.g8u4_light should have 12 items")
+    for qid in phyLightExam?.itemIds ?? [] {
         let kp = store.quizItem(id: qid)?.kpId ?? ""
-        expect(allowedSet.contains(kp), "exam.phy.g8u4 item \(qid) belongs to Optics (\(kp))")
+        expect(ch4LightKPs.contains(kp), "exam.phy.g8u4_light item \(qid) belongs to Ch.4 (\(kp))")
+    }
+    let phyLensExam = store.unitExam(id: "exam.phy.g8u5_lens")
+    expect(phyLensExam != nil && (phyLensExam?.itemIds.count ?? 0) == 12, "exam.phy.g8u5_lens should have 12 items")
+    for qid in phyLensExam?.itemIds ?? [] {
+        let kp = store.quizItem(id: qid)?.kpId ?? ""
+        expect(ch5LensKPs.contains(kp), "exam.phy.g8u5_lens item \(qid) belongs to Ch.5 (\(kp))")
     }
 
     // Clean new UserStore starts with zero fake data
@@ -314,9 +321,9 @@ runTest("Issue1P0FixesAndShowcaseUnit") {
 // 11. Issues #3-#9 Complete Content Ingestion Gate
 runTest("Issues3To9ContentIngestion") {
     let store = try ContentStore(verifyChecksum: true)
-    expect(store.knowledgePoints.count >= 69, "expected >=69 KPs, got \(store.knowledgePoints.count)")
-    expect(store.items.count >= 360, "expected >=360 items, got \(store.items.count)")
-    expect(store.unitExams.count == 10, "expected 10 unit exams, got \(store.unitExams.count)")
+    expect(store.knowledgePoints.count >= 66, "expected >=66 active KPs, got \(store.knowledgePoints.count)")
+    expect(store.items.count >= 360, "expected >=360 active items, got \(store.items.count)")
+    expect(store.unitExams.count == 9, "expected 9 active unit exams, got \(store.unitExams.count)")
 
     let requiredUnits: Set<String> = [
         "phy.u.mech_motion", "phy.u.sound", "phy.u.phase_change", "phy.u.optics", "phy.u.lens_app", "phy.u.mass_density",
@@ -385,7 +392,7 @@ runTest("VisualLearningEngineTests") {
         expect(count >= 2, "subject \(subj.rawValue) must have >=2 visual pilot KPs, got \(count)")
     }
     expect(store.hasVisualLessons(forKP: "phy.kp.lens"), "phy.kp.lens must have visual lessons")
-    expect(store.visualLessons(forKP: "phy.kp.lens").count == 3, "phy.kp.lens should have 3 visual lessons")
+    expect(store.visualLessons(forKP: "phy.kp.lens").count >= 4, "phy.kp.lens should have >=4 visual lessons")
 }
 
 // 13. Issue #10 Remediation: Option Balance, Difficulty Distribution, KP Coverage & Provenance
@@ -433,6 +440,52 @@ runTest("Issue10QuestionQualityAndOptionBalance") {
     expect(store.quizItem(id: "q.chi.hy.pl.2")?.answer == "江姐（江雪琴）", "q.chi.hy.pl.2 must be 江姐（江雪琴）")
     expect(store.quizItem(id: "q.chi.hy.pl.8")?.answer.contains("脱离监禁") == true, "q.chi.hy.pl.8 must target the mistaken option")
     expect(store.items.allSatisfy { !$0.explanation.contains("\\") && !$0.stem.contains("\\") }, "no stray backslash artifacts")
+}
+
+// 14. Issue #11 Physics G8A Reorder, Reversible Archive & Visual Scene Registry
+runTest("Issue11PhysicsG8AReorderArchiveAndVisualScenes") {
+    let store = try ContentStore(verifyChecksum: true)
+    let pepChapters = store.chapters(forEdition: "phy.pep")
+    expect(pepChapters.map(\.id) == [
+        "phy.pep.g8u0", "phy.pep.g8u1", "phy.pep.g8u2", "phy.pep.g8u3",
+        "phy.pep.g8u4", "phy.pep.g8u5", "phy.pep.g8u6",
+    ], "phy.pep chapters must be ordered 0..6, got \(pepChapters.map(\.id))")
+    expect(pepChapters[4].kpIds == ["phy.kp.light_straight", "phy.kp.reflection", "phy.kp.plane_mirror", "phy.kp.refraction", "phy.kp.dispersion"], "Ch.4 kp order mismatch")
+    expect(pepChapters[5].kpIds == ["phy.kp.lens_basics", "phy.kp.lens_life", "phy.kp.lens", "phy.kp.eye_glasses", "phy.kp.telescope"], "Ch.5 kp order mismatch")
+
+    let phyKPs = store.knowledgePoints(forSubject: "physics")
+    expect(phyKPs.count == 29, "expected 29 active G8A physics KPs, got \(phyKPs.count)")
+    expect(phyKPs.first?.code == "WL-0.1" && phyKPs.last?.code == "WL-6.4", "physics KP codes must run WL-0.1..WL-6.4")
+    expect(store.knowledgePoint(id: "phy.kp.lens")?.unitId == "phy.u.lens_app", "phy.kp.lens must belong to phy.u.lens_app")
+
+    for archived in ["phy.kp.pressure", "phy.kp.buoyancy", "phy.kp.lever_pulley", "phy.kp.ohm_power"] {
+        expect(store.archivedKPIds.contains(archived), "\(archived) must be archived")
+        expect(store.knowledgePoint(id: archived) == nil, "\(archived) must not appear in active KPs")
+    }
+    expect(store.unitExam(id: "exam.phy.g8u4") == nil, "mixed exam.phy.g8u4 must be archived")
+    expect(!store.experiments.contains { $0.id == "exp.phy.snell" }, "exp.phy.snell must be archived")
+
+    // Zero silent fallback: every visual lesson scene ID must be registered
+    for vl in store.visualLessons {
+        if let sid = vl.payload.sceneId {
+            expect(VisualSceneRegistry.annotatedScenes.contains(sid), "unregistered annotated scene \(sid) in \(vl.id)")
+        }
+        if let aid = vl.payload.animationSceneId {
+            expect(VisualSceneRegistry.animationScenes.contains(aid), "unregistered animation scene \(aid) in \(vl.id)")
+        }
+        if let iid = vl.payload.interactive?.sceneId {
+            expect(VisualSceneRegistry.interactiveScenes.contains(iid), "unregistered interactive scene \(iid) in \(vl.id)")
+        }
+    }
+    // Strip high-school Gaussian formula from student-facing lens animation
+    if let lensAnim = store.visualLessons.first(where: { $0.id == "vl.phy.lens.anim" }) {
+        expect(!lensAnim.summary.contains("1/v") && !lensAnim.sourceNote.contains("高斯"), "no Gaussian formula in student-facing lens animation")
+    }
+    // Route check for all active physics KPs
+    for kp in phyKPs {
+        let route = PhysicsLabView.route(forKP: kp.id)
+        expect(route.experimentId.hasPrefix("exp.phy."), "invalid lab route for \(kp.id)")
+    }
 }
 
 // Optional Retina screenshot exporter for docs/visual-learning/screenshots

@@ -110,7 +110,7 @@ public struct ActivityHostView: View {
                     if !visualLessons.isEmpty {
                         HStack(spacing: 4) {
                             Image(systemName: "sparkles").font(.system(size: 10.5, weight: .semibold))
-                            Text("✦ \(visualLessons.count) 图解")
+                            Text("图示与交互课件（\(visualLessons.count) 项）")
                                 .font(SeptemFonts.ui(11.5, weight: .semibold))
                         }
                         .foregroundStyle(col.deep)
@@ -120,6 +120,10 @@ public struct ActivityHostView: View {
                         .clipShape(Capsule())
                     }
                     Spacer()
+                    if kp.subjectId == "physics" {
+                        Button("打开本章实验台") { mode = .lab }
+                            .buttonStyle(PaperSecondaryButtonStyle(compact: true))
+                    }
                     if let res {
                         Button("朗读") { app.speech.speak(res.payload.summary, language: "zh-CN") }
                             .buttonStyle(PaperSecondaryButtonStyle(compact: true))
@@ -258,9 +262,11 @@ public struct ActivityHostView: View {
     private func labContent(subjectId: String) -> some View {
         switch subjectId {
         case "physics":
+            let route = PhysicsLabView.route(forKP: kpId)
             PhysicsLabView(
+                initialTab: route.tab,
                 onSaveRecord: { params, res in
-                    try? app.userStore.logExperimentRun(profileId: app.activeProfile.id, experimentId: "exp.phy.lens", paramsSummary: params, resultSummary: res)
+                    try? app.userStore.logExperimentRun(profileId: app.activeProfile.id, experimentId: route.experimentId, paramsSummary: params, resultSummary: res)
                     app.showToast("✓ 实验记录已保存到本机")
                 },
                 onEnterPractice: { mode = .practice }

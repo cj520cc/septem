@@ -555,7 +555,7 @@ public final class UserStore {
             ("geo.kp.contour", 3, 0.83, 6, 5),
             ("geo.kp.provinces", 4, 0.91, 11, 10),
             ("phy.kp.lens", 3, 0.84, 8, 7),
-            ("phy.kp.pressure", 2, 0.56, 9, 5),
+            ("phy.kp.density", 2, 0.56, 9, 5),
             ("chem.kp.balancing", 1, 0.45, 6, 3),
         ]
         for (kp, lvl, sc, att, cor) in masterySeeds {
@@ -563,14 +563,14 @@ public final class UserStore {
         }
 
         // Due review queue matching Home screenshot (18 total conceptual items -> seed real due KPs)
-        let dueKPs = ["phy.kp.pressure", "math.kp.linear_graph", "chi.kp.poetry_recite", "geo.kp.contour", "eng.kp.present_perf", "chem.kp.balancing"]
+        let dueKPs = ["phy.kp.density", "math.kp.linear_graph", "chi.kp.poetry_recite", "geo.kp.contour", "eng.kp.present_perf", "chem.kp.balancing"]
         for (idx, kp) in dueKPs.enumerated() {
             try saveReviewItem(profileId: profileId, item: ReviewItem(kpId: kp, repetitions: 1, easeFactor: 2.5, intervalDays: 1, dueAt: now - Int64((idx + 1) * 3600), lapses: idx % 2))
         }
 
         // Wrong answers matching samples/wrong-answers.html
         let mistakeSeeds: [(String, Int, String, Bool)] = [
-            ("q.phy.1", 2, "4 Pa", false),
+            ("q.phy.de.1", 2, "密度变小", false),
             ("q.math.1", 3, "(0, 3)", false),
             ("q.chem.1", 2, "2, 3, 1", false),
             ("q.eng.1", 1, "lived", true),

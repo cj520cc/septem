@@ -13,19 +13,20 @@ public struct WrongAnswersView: View {
     public init() {}
 
     public var body: some View {
-        let records = app.mistakes.filter { mk in
+        let activeMistakes = app.mistakes.filter { app.content.quizItem(id: $0.itemId) != nil }
+        let records = activeMistakes.filter { mk in
             if filter == "待重练" { return mk.masteredAt == nil }
             if filter == "掌握中" { return mk.masteredAt != nil }
             return true
         }
         let activeRecord = records.first { $0.itemId == selectedItemId } ?? records.first
-        let pendingCount = app.mistakes.filter { $0.masteredAt == nil }.count
+        let pendingCount = activeMistakes.filter { $0.masteredAt == nil }.count
 
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("错题本").font(SeptemFonts.ui(28, weight: .semibold))
-                    Text("共 \(app.mistakes.count) 道 · 待重练 \(pendingCount) 道")
+                    Text("共 \(activeMistakes.count) 道 · 待重练 \(pendingCount) 道")
                         .font(SeptemFonts.mono(13)).foregroundStyle(SeptemPalette.muted)
                 }
                 Spacer()
@@ -169,7 +170,7 @@ public struct ReviewView: View {
 
     public var body: some View {
         let now = Int64(Date().timeIntervalSince1970)
-        let due = app.reviewItems.filter { $0.dueAt <= now }
+        let due = app.reviewItems.filter { $0.dueAt <= now && app.content.knowledgePoint(id: $0.kpId) != nil }
         let activeItem = due.first { $0.kpId == selectedKPId } ?? due.first
         let activeIdx = due.firstIndex { $0.kpId == activeItem?.kpId } ?? 0
         let estMins = max(due.count * 3, 0)

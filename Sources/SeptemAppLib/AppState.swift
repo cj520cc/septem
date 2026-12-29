@@ -74,11 +74,11 @@ public final class AppState: ObservableObject {
 
     public var dueReviewCount: Int {
         let now = Int64(Date().timeIntervalSince1970)
-        return reviewItems.filter { $0.dueAt <= now }.count
+        return reviewItems.filter { $0.dueAt <= now && content.knowledgePoint(id: $0.kpId) != nil }.count
     }
 
     public var activeMistakeCount: Int {
-        mistakes.filter { $0.masteredAt == nil }.count
+        mistakes.filter { $0.masteredAt == nil && content.quizItem(id: $0.itemId) != nil }.count
     }
 
     public var totalHours: Double {

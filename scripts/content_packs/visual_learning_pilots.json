@@ -620,9 +620,9 @@
       "kind": "animatedLearning",
       "title": "凸透镜物距动态成像动画",
       "subtitle": "连续拖动蜡烛从 3f 移到 0.5f，实时看两条特殊光线怎么画出像",
-      "summary": "物理光学最直观的动态演示：实时计算 1/v = 1/f - 1/u，同步呈现像的倒正、大小、虚实与对应生活仪器。",
+      "summary": "物理光学最直观的动态演示：按初中课标物距区间（u 与 f、2f）实时呈现像的正倒、大小、虚实、光屏是否可承接及对应生活仪器，体现“物近像远像变大”。",
       "sort": 1,
-      "source_note": "本地实时薄透镜几何光学求解引擎（f = 10 cm，严格遵循高斯公式）",
+      "source_note": "本地实时凸透镜成像光路演示（f = 10 cm，依据人教版八上第五章课标实验绘制）",
       "payload": {
         "animationSceneId": "lens_dynamic_move",
         "sliderLabel": "物距 u 移动",
