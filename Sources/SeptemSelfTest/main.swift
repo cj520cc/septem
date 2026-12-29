@@ -46,7 +46,7 @@ runTest("ContentPackIntegrityAndCounts") {
     expect(store.projects.count == 9, "expected 9 interdisciplinary projects")
     expect(store.projects.contains { $0.id == "proj.rainwater" }, "expected proj.rainwater")
     expect(store.projects.contains { $0.id == "proj.soundproof_room" }, "expected proj.soundproof_room")
-    expect(store.historicalSources.count == 4, "expected 4 historical sources")
+    expect(store.historicalSources.count == 7, "expected 7 historical sources, got \(store.historicalSources.count)")
     expect(store.grammarCards.count == 4, "expected 4 grammar cards")
     expect(!store.search(query: "凸透镜").isEmpty, "search for 凸透镜 should return results")
     expect(store.editionDiffNote(forKP: "math.kp.linear_graph", currentEditionId: "math.pep") != nil, "dual-edition diff note should exist")
@@ -323,7 +323,7 @@ runTest("Issues3To9ContentIngestion") {
     let store = try ContentStore(verifyChecksum: true)
     expect(store.knowledgePoints.count >= 66, "expected >=66 active KPs, got \(store.knowledgePoints.count)")
     expect(store.items.count >= 360, "expected >=360 active items, got \(store.items.count)")
-    expect(store.unitExams.count == 9, "expected 9 active unit exams, got \(store.unitExams.count)")
+    expect(store.unitExams.count == 13, "expected 13 active unit exams, got \(store.unitExams.count)")
 
     let requiredUnits: Set<String> = [
         "phy.u.mech_motion", "phy.u.sound", "phy.u.phase_change", "phy.u.optics", "phy.u.lens_app", "phy.u.mass_density",
@@ -488,6 +488,42 @@ runTest("Issue11PhysicsG8AReorderArchiveAndVisualScenes") {
     }
 }
 
+// 15. Issue #13 History G8A Lessons 1-21 Dictation, Treaty Match & Persistence
+runTest("Issue13HistoryG8ADictationAndGames") {
+    let store = try ContentStore(verifyChecksum: true)
+    let hisKPs = store.knowledgePoints(forSubject: "history").filter { $0.id.hasPrefix("his.kp.g8a.") }
+    expect(hisKPs.count == 9, "expected 9 new G8A history KPs, got \(hisKPs.count)")
+    let hisNewItems = store.items.filter { $0.id.hasPrefix("q.his.g8a.") }
+    expect(hisNewItems.count == 54, "expected 54 new G8A history items, got \(hisNewItems.count)")
+    let hisExams = store.unitExams(forSubject: "history")
+    expect(hisExams.count == 4, "expected 4 history unit exams, got \(hisExams.count)")
+
+    let modernEvents = store.historyEvents.filter { $0.era == "中国近代" }
+    expect(modernEvents.count == 28, "expected 28 中国近代 events, got \(modernEvents.count)")
+    expect(store.historyEvents.count == 41, "expected 41 total history events, got \(store.historyEvents.count)")
+
+    let parsed = HistoryDictationParser.parse(resources: store.resources)
+    expect(parsed.count == 17, "expected 17 parsed history dictation blocks, got \(parsed.count)")
+    let qaTotal = parsed.reduce(0) { $0 + $1.qas.count }
+    expect(qaTotal == 99, "expected 99 parsed Q&As, got \(qaTotal)")
+
+    let treatyDiff = ChineseDictationDiff.compare(expected: "①《南京条约》", input: "南京条约")
+    expect(abs(treatyDiff.accuracy - 1.0) < 1e-6, "ChineseDictationDiff must ignore book titles and ① markers (got \(treatyDiff.accuracy))")
+
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("septem_his_\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: tmp) }
+    let ustore = try UserStore(directory: tmp, content: store, seedDemoIfEmpty: false)
+    let rec = HistoryDictationProgress(lessonKey: "his.d.his.kp.g8a.opium.0", kpId: "his.kp.g8a.opium", bestAccuracy: 0.92, stars: 2, passedAt: 123456, attempts: 1)
+    try ustore.saveHistoryDictationProgress(profileId: "default", record: rec)
+    let loaded = ustore.historyDictationProgress(profileId: "default")
+    expect(loaded["his.d.his.kp.g8a.opium.0"]?.bestAccuracy == 0.92, "history dictation progress must persist")
+    let backup = try ustore.exportBackupData(profileId: "default", profileName: "test")
+    try ustore.clearProfileData(profileId: "default")
+    expect(ustore.historyDictationProgress(profileId: "default").isEmpty, "clear must remove history dictation progress")
+    _ = try ustore.importBackupData(backup, into: "default", createPreSnapshot: false)
+    expect(ustore.historyDictationProgress(profileId: "default")["his.d.his.kp.g8a.opium.0"]?.stars == 2, "backup roundtrip must restore history dictation progress")
+}
+
 // Optional Retina screenshot exporter for docs/visual-learning/screenshots
 @MainActor
 func exportVisualScreenshots(to dirPath: String) throws {
@@ -574,6 +610,45 @@ func exportVisualScreenshots(to dirPath: String) throws {
     try renderLesson(id: "vl.eng.write.inter", fileName: "06_english_syntax_tree.png", height: 700)
     try renderLesson(id: "vl.his.ancient.concept", fileName: "07_history_qin_concept_map.png", height: 840)
     try renderLesson(id: "vl.geo.climate.anim", fileName: "08_geo_water_cycle_animated.png", height: 830)
+}
+
+@MainActor
+func exportHistoryScreenshots(to dirPath: String) throws {
+    _ = NSApplication.shared
+    let dirURL = URL(fileURLWithPath: dirPath)
+    try FileManager.default.createDirectory(at: dirURL, withIntermediateDirectories: true)
+    let store = try ContentStore(verifyChecksum: true)
+    let lessons = HistoryDictationParser.parse(resources: store.resources)
+    let treaty = store.visualLessons.first(where: { $0.id == "vl.his.g8a.treaty_cmp" })
+    let sampleProg: [String: HistoryDictationProgress] = Dictionary(uniqueKeysWithValues: lessons.prefix(5).map {
+        ($0.id, HistoryDictationProgress(lessonKey: $0.id, kpId: $0.kpId, bestAccuracy: 0.94, stars: 3, passedAt: 1, attempts: 2))
+    })
+
+    func savePNG<V: View>(_ view: V, fileName: String, width: CGFloat = 1120, height: CGFloat = 700) throws {
+        let framed = view.padding(24).frame(width: width, height: height, alignment: .topLeading)
+            .background(SeptemPalette.paper).environment(\.colorScheme, .light)
+        let renderer = ImageRenderer(content: framed)
+        renderer.scale = 2.0
+        guard let nsImage = renderer.nsImage, let tiff = nsImage.tiffRepresentation,
+              let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) else {
+            throw NSError(domain: "SeptemScreenshot", code: 1, userInfo: [NSLocalizedDescriptionKey: "Failed \(fileName)"])
+        }
+        try png.write(to: dirURL.appendingPathComponent(fileName))
+        print("RENDERED: \(fileName) (\(png.count) bytes)")
+    }
+
+    try savePNG(HistoryDictationHubView(lessons: lessons, treatyLesson: treaty, progressMap: sampleProg, initialSubView: .lessons), fileName: "01_history_dictation.png", height: 690)
+    try savePNG(HistoryDictationHubView(lessons: lessons, treatyLesson: treaty, progressMap: sampleProg, initialSubView: .treaties), fileName: "02_treaty_match.png", height: 640)
+    try savePNG(HistoryStudioView(events: store.historyEvents, sources: store.historicalSources, dictationLessons: lessons, treatyLesson: treaty, dictationProgress: sampleProg, initialTab: .timeline), fileName: "03_timeline_puzzle.png", height: 640)
+    try savePNG(HistoryDictationHubView(lessons: lessons, treatyLesson: treaty, progressMap: sampleProg, initialSubView: .passport), fileName: "04_history_passport.png", height: 620)
+}
+
+if let flagIdx = CommandLine.arguments.firstIndex(of: "--render-history-screenshots"),
+   flagIdx + 1 < CommandLine.arguments.count {
+    let targetDir = CommandLine.arguments[flagIdx + 1]
+    try MainActor.assumeIsolated {
+        try exportHistoryScreenshots(to: targetDir)
+    }
 }
 
 if let flagIdx = CommandLine.arguments.firstIndex(of: "--render-screenshots"),

@@ -328,7 +328,7 @@ public struct DictationToken: Equatable, Identifiable, Sendable {
 
 public enum ChineseDictationDiff {
     public static func compare(expected rawExpected: String, input rawInput: String) -> (tokens: [DictationToken], accuracy: Double) {
-        let strip: Set<Character> = [" ", "，", "。", "！", "？", "；", "：", "、", ",", ".", "!", "?", "“", "”", "—"]
+        let strip: Set<Character> = Set(" 　，。！？；：、“”‘’—…《》〈〉（）()【】[]·,.!?;:①②③④⑤⑥⑦⑧⑨⑩")
         let exp = Array(rawExpected).filter { !strip.contains($0) }
         let inp = Array(rawInput).filter { !strip.contains($0) }
         guard !exp.isEmpty else { return ([], 1.0) }

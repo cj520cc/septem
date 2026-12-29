@@ -98,7 +98,12 @@ public struct ActivityHostView: View {
     @ViewBuilder
     private func guideContent(kp: KnowledgePoint?, col: SubjectColorSet) -> some View {
         let res = app.content.studyResource(forKP: kpId)
-        let visualLessons = app.content.visualLessons(forKP: kpId)
+        let baseVisuals = app.content.visualLessons(forKP: kpId)
+        let sharedModernIds: Set<String> = ["his.kp.g8a.taiping_yangwu", "his.kp.g8a.jiawu_reform_boxer", "his.kp.g8a.may4_ccp"]
+        let extraModernVisuals: [VisualLesson] = sharedModernIds.contains(kpId)
+            ? app.content.visualLessons.filter { lesson in (lesson.id == "vl.his.modern.proc" || lesson.id == "vl.his.modern.cmp") && !baseVisuals.contains(where: { b in b.id == lesson.id }) }
+            : []
+        let visualLessons = baseVisuals + extraModernVisuals
         if let kp {
             VStack(alignment: .leading, spacing: 18) {
                 // Visual-first compact header
@@ -293,7 +298,26 @@ public struct ActivityHostView: View {
         case "english":
             EnglishLabView(sentences: app.content.shadowSentences, vocab: app.content.vocab, ipaGroups: app.content.ipaGroups, grammarCards: app.content.grammarCards, speech: app.speech)
         case "history":
-            HistoryStudioView(events: app.content.historyEvents, sources: app.content.historicalSources, onEnterPractice: { mode = .practice })
+            let lessons = HistoryDictationParser.parse(resources: app.content.resources)
+            let treatyLesson = app.content.visualLessons.first(where: { $0.id == "vl.his.g8a.treaty_cmp" })
+            HistoryStudioView(
+                events: app.content.historyEvents,
+                sources: app.content.historicalSources,
+                dictationLessons: lessons,
+                treatyLesson: treatyLesson,
+                dictationProgress: app.historyDictationMap,
+                initialTab: kpId.hasPrefix("his.kp.g8a.") ? .dictation : .timeline,
+                onSaveDictationProgress: { rec in
+                    try? app.userStore.saveHistoryDictationProgress(profileId: app.activeProfile.id, record: rec)
+                    app.reloadUserData()
+                    app.showToast("✓ 默写闯关进度已保存")
+                },
+                onRecordReviewQuality: { targetKP, q in
+                    _ = try? app.userStore.recordReviewQuality(profileId: app.activeProfile.id, kpId: targetKP, quality: q)
+                    app.reloadUserData()
+                },
+                onEnterPractice: { mode = .practice }
+            )
         case "geo":
             GeoMapView(provinces: app.content.provinces, stations: app.content.climateStations)
         default:

@@ -669,16 +669,26 @@ public struct HistoryStudioView: View {
     public enum HisTab: String, CaseIterable, Hashable {
         case timeline = "时空轴"
         case source = "史料研读"
+        case dictation = "默写闯关"
     }
 
     public let events: [HistoryEvent]
     public let sources: [HistoricalSource]
+    public let dictationLessons: [HistoryDictationLesson]
+    public let treatyLesson: VisualLesson?
+    public let dictationProgress: [String: HistoryDictationProgress]
+    public var onSaveDictationProgress: ((HistoryDictationProgress) -> Void)?
+    public var onRecordReviewQuality: ((String, Int) -> Void)?
     public var onEnterPractice: (() -> Void)?
 
-    @State private var tab: HisTab = .timeline
+    @State private var tab: HisTab
     @State private var eraFilter: String = "全部"
     @State private var selectedIdx: Int = 0
     @State private var savedEvents: Set<String> = []
+    @State private var puzzleMode: Bool = false
+    @State private var shuffledEvents: [HistoryEvent] = []
+    @State private var puzzleChecked: Bool = false
+    @State private var showLongMarch: Bool = false
 
     @State private var sourceIdx: Int = 0
     @State private var stepIdx: Int = 1
@@ -688,9 +698,25 @@ public struct HistoryStudioView: View {
 
     private let his = SubjectColorSet.forSubject("history")
 
-    public init(events: [HistoryEvent], sources: [HistoricalSource] = [], onEnterPractice: (() -> Void)? = nil) {
+    public init(
+        events: [HistoryEvent],
+        sources: [HistoricalSource] = [],
+        dictationLessons: [HistoryDictationLesson] = [],
+        treatyLesson: VisualLesson? = nil,
+        dictationProgress: [String: HistoryDictationProgress] = [:],
+        initialTab: HisTab = .timeline,
+        onSaveDictationProgress: ((HistoryDictationProgress) -> Void)? = nil,
+        onRecordReviewQuality: ((String, Int) -> Void)? = nil,
+        onEnterPractice: (() -> Void)? = nil
+    ) {
         self.events = events
         self.sources = sources
+        self.dictationLessons = dictationLessons
+        self.treatyLesson = treatyLesson
+        self.dictationProgress = dictationProgress
+        self._tab = State(initialValue: initialTab)
+        self.onSaveDictationProgress = onSaveDictationProgress
+        self.onRecordReviewQuality = onRecordReviewQuality
         self.onEnterPractice = onEnterPractice
     }
 
@@ -700,7 +726,18 @@ public struct HistoryStudioView: View {
                 SegmentedModeBar(items: HisTab.allCases.map { ($0, $0.rawValue) }, selection: $tab, subject: his)
                 Spacer()
             }
-            if tab == .timeline { timelineView } else { sourceStudyView }
+            switch tab {
+            case .timeline: timelineView
+            case .source: sourceStudyView
+            case .dictation:
+                HistoryDictationHubView(
+                    lessons: dictationLessons,
+                    treatyLesson: treatyLesson,
+                    progressMap: dictationProgress,
+                    onSaveProgress: onSaveDictationProgress,
+                    onRecordReviewQuality: onRecordReviewQuality
+                )
+            }
         }
     }
 
@@ -713,11 +750,64 @@ public struct HistoryStudioView: View {
             HStack(spacing: 8) {
                 ForEach(eras, id: \.self) { era in
                     FilterCapsuleButton(title: era, isSelected: eraFilter == era, subject: his) {
-                        eraFilter = era; selectedIdx = 0
+                        eraFilter = era; selectedIdx = 0; puzzleMode = false; puzzleChecked = false
                     }
                 }
                 Spacer()
-                Text("朝代范围为示意，具体年份以教材为准").font(SeptemFonts.ui(11.5)).foregroundStyle(SeptemPalette.muted)
+                Button(showLongMarch ? "收起长征沙盘" : "长征沙盘") { showLongMarch.toggle() }
+                    .buttonStyle(PaperSecondaryButtonStyle(compact: true))
+                Button(puzzleMode ? "退出排序挑战" : "排序挑战") {
+                    puzzleMode.toggle()
+                    puzzleChecked = false
+                    if puzzleMode {
+                        let pool = filtered.count >= 5 ? Array(filtered.prefix(6)) : filtered
+                        shuffledEvents = pool.shuffled()
+                    }
+                }
+                .buttonStyle(SubjectPrimaryButtonStyle(subject: his, compact: true))
+            }
+
+            if showLongMarch {
+                PaperCard(padding: 16) {
+                    LongMarchSandboxView(subjectColor: his)
+                }
+            }
+
+            if puzzleMode {
+                let inversions = countInversions(shuffledEvents)
+                PaperCard(padding: 18) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            SectionLabel("时空拼图：用 ← / → 按年份从早到晚排序")
+                            Spacer()
+                            if puzzleChecked {
+                                Text(inversions == 0 ? "✓ 全部排对！时间线管理大师" : "当前仍有 \(inversions) 处逆序")
+                                    .font(SeptemFonts.mono(12, weight: .bold))
+                                    .foregroundStyle(inversions == 0 ? SeptemPalette.success : SeptemPalette.error)
+                            }
+                            Button("交卷核对") { puzzleChecked = true }
+                                .buttonStyle(SubjectPrimaryButtonStyle(subject: his, compact: true))
+                        }
+                        HStack(spacing: 8) {
+                            ForEach(Array(shuffledEvents.enumerated()), id: \.element.id) { idx, ev in
+                                let wrong = puzzleChecked && idx + 1 < shuffledEvents.count && ev.year > shuffledEvents[idx + 1].year
+                                VStack(spacing: 6) {
+                                    Text(puzzleChecked ? "\(ev.year)" : "？？？").font(SeptemFonts.mono(11, weight: .bold)).foregroundStyle(wrong ? SeptemPalette.error : his.deep)
+                                    Text(ev.title).font(SeptemFonts.ui(12, weight: .semibold)).multilineTextAlignment(.center).lineLimit(2)
+                                    HStack(spacing: 6) {
+                                        Button("←") { if idx > 0 { shuffledEvents.swapAt(idx, idx - 1); puzzleChecked = false } }.buttonStyle(.plain)
+                                        Button("→") { if idx + 1 < shuffledEvents.count { shuffledEvents.swapAt(idx, idx + 1); puzzleChecked = false } }.buttonStyle(.plain)
+                                    }
+                                    .font(SeptemFonts.mono(13, weight: .bold))
+                                }
+                                .padding(10).frame(maxWidth: .infinity, minHeight: 90)
+                                .background(wrong ? SeptemPalette.errorTint : SeptemPalette.paper)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(wrong ? SeptemPalette.error : SeptemPalette.border, lineWidth: 1))
+                            }
+                        }
+                    }
+                }
             }
 
             ScrollView(.horizontal, showsIndicators: true) {
@@ -770,6 +860,14 @@ public struct HistoryStudioView: View {
                 }
             }
         }
+    }
+
+    private func countInversions(_ list: [HistoryEvent]) -> Int {
+        var c = 0
+        for i in 0..<list.count {
+            for j in (i + 1)..<list.count where list[i].year > list[j].year { c += 1 }
+        }
+        return c
     }
 
     // Matches samples/source-study.html

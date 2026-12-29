@@ -55,6 +55,7 @@ public final class AppState: ObservableObject {
     @Published public var sessions: [StudySession] = []
     @Published public var snapshots: [SnapshotMeta] = []
     @Published public var projectProgressMap: [String: ProjectProgress] = [:]
+    @Published public var historyDictationMap: [String: HistoryDictationProgress] = [:]
 
     public var isFocusMode: Bool {
         switch route {
@@ -130,6 +131,7 @@ public final class AppState: ObservableObject {
         sessions = userStore.listSessions(profileId: pid)
         snapshots = userStore.listSnapshots(profileId: pid)
         projectProgressMap = userStore.listProjectProgress(profileId: pid)
+        historyDictationMap = userStore.historyDictationProgress(profileId: pid)
     }
 
     public func showToast(_ msg: String) {

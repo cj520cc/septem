@@ -255,6 +255,18 @@ public struct ReviewView: View {
                                             .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                                             .background(SeptemPalette.panel2).clipShape(RoundedRectangle(cornerRadius: 10))
                                         Text(guide.payload.summary).font(SeptemFonts.ui(14.5))
+                                        if !guide.payload.keyPoints.isEmpty {
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                SectionLabel("核心要点")
+                                                ForEach(guide.payload.keyPoints.prefix(6), id: \.self) { pt in
+                                                    Text("• \(pt)").font(SeptemFonts.ui(13)).foregroundStyle(SeptemPalette.ink)
+                                                }
+                                            }
+                                        }
+                                        if let tip = guide.payload.memoryTip, !tip.isEmpty {
+                                            Text("口诀：\(tip)").font(SeptemFonts.ui(13, weight: .semibold)).foregroundStyle(SeptemPalette.ink)
+                                                .padding(10).frame(maxWidth: .infinity, alignment: .leading).background(SeptemPalette.panel2).clipShape(RoundedRectangle(cornerRadius: 8))
+                                        }
                                         Text("易错点：\(guide.payload.pitfall)").font(SeptemFonts.ui(13)).foregroundStyle(col.deep)
                                             .padding(10).frame(maxWidth: .infinity, alignment: .leading).background(col.tint).clipShape(RoundedRectangle(cornerRadius: 8))
                                     } else {

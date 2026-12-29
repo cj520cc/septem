@@ -552,6 +552,25 @@ public struct SnapshotMeta: Codable, Identifiable, Sendable {
     public var byteSize: Int64
 }
 
+public struct HistoryDictationProgress: Codable, Identifiable, Sendable {
+    public var id: String { lessonKey }
+    public var lessonKey: String
+    public var kpId: String
+    public var bestAccuracy: Double
+    public var stars: Int
+    public var passedAt: Int64?
+    public var attempts: Int
+
+    public init(lessonKey: String, kpId: String, bestAccuracy: Double, stars: Int, passedAt: Int64?, attempts: Int) {
+        self.lessonKey = lessonKey
+        self.kpId = kpId
+        self.bestAccuracy = bestAccuracy
+        self.stars = stars
+        self.passedAt = passedAt
+        self.attempts = attempts
+    }
+}
+
 public struct BackupDataPayload: Codable, Sendable {
     public var kpMastery: [KPMastery]
     public var reviewItems: [ReviewItem]
@@ -561,6 +580,7 @@ public struct BackupDataPayload: Codable, Sendable {
     public var projectProgress: [ProjectProgress]
     public var sessions: [StudySession]
     public var settings: [String: String]
+    public var historyDictationProgress: [HistoryDictationProgress]?
 }
 
 public struct BackupEnvelope: Codable, Sendable {

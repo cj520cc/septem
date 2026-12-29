@@ -110,6 +110,11 @@ public final class UserStore {
             id TEXT PRIMARY KEY, profile_id TEXT, created_at INTEGER, reason TEXT,
             file_name TEXT, sha256 TEXT, byte_size INTEGER
         );
+        CREATE TABLE IF NOT EXISTS history_dictation_progress (
+            profile_id TEXT, lesson_key TEXT, kp_id TEXT, best_accuracy REAL,
+            stars INTEGER, passed_at INTEGER, attempts INTEGER,
+            PRIMARY KEY (profile_id, lesson_key)
+        );
         """)
     }
 
@@ -358,6 +363,34 @@ public final class UserStore {
         return out
     }
 
+    public func historyDictationProgress(profileId: String) -> [String: HistoryDictationProgress] {
+        let rows = (try? db.query("SELECT * FROM history_dictation_progress WHERE profile_id = ?", bindings: [.text(profileId)])) ?? []
+        var out: [String: HistoryDictationProgress] = [:]
+        for r in rows {
+            let key = r["lesson_key"]?.stringValue ?? ""
+            out[key] = HistoryDictationProgress(
+                lessonKey: key,
+                kpId: r["kp_id"]?.stringValue ?? "",
+                bestAccuracy: r["best_accuracy"]?.doubleValue ?? 0,
+                stars: r["stars"]?.intValue ?? 0,
+                passedAt: r["passed_at"]?.int64Value,
+                attempts: r["attempts"]?.intValue ?? 0
+            )
+        }
+        return out
+    }
+
+    public func saveHistoryDictationProgress(profileId: String, record: HistoryDictationProgress) throws {
+        try db.run(
+            "INSERT OR REPLACE INTO history_dictation_progress (profile_id, lesson_key, kp_id, best_accuracy, stars, passed_at, attempts) VALUES (?,?,?,?,?,?,?)",
+            bindings: [
+                .text(profileId), .text(record.lessonKey), .text(record.kpId),
+                .double(record.bestAccuracy), .int(Int64(record.stars)),
+                record.passedAt.map { .int($0) } ?? .null, .int(Int64(record.attempts))
+            ]
+        )
+    }
+
     public func listSessions(profileId: String) -> [StudySession] {
         let rows = (try? db.query("SELECT * FROM sessions WHERE profile_id = ? ORDER BY started_at DESC", bindings: [.text(profileId)])) ?? []
         return rows.map {
@@ -407,9 +440,11 @@ public final class UserStore {
         let proj = Array(listProjectProgress(profileId: profileId).values)
         let sess = listSessions(profileId: profileId).filter { subjectScope == nil || $0.subjectId == subjectScope }
         let set = allSettings(profileId: profileId)
+        let hd = Array(historyDictationProgress(profileId: profileId).values).filter { validKPs?.contains($0.kpId) ?? true }
         return BackupDataPayload(
             kpMastery: m, reviewItems: r, attempts: a, mistakes: mk,
-            experimentRuns: exp, projectProgress: proj, sessions: sess, settings: set
+            experimentRuns: exp, projectProgress: proj, sessions: sess, settings: set,
+            historyDictationProgress: hd
         )
     }
 
@@ -482,6 +517,9 @@ public final class UserStore {
             for (k, v) in env.data.settings {
                 try db.run("INSERT OR REPLACE INTO settings (profile_id, key, value) VALUES (?,?,?)", bindings: [.text(profileId), .text(k), .text(v)])
             }
+            for rec in env.data.historyDictationProgress ?? [] {
+                try saveHistoryDictationProgress(profileId: profileId, record: rec)
+            }
         }
         return env
     }
@@ -530,7 +568,7 @@ public final class UserStore {
     }
 
     private func clearProfileDataInternal(profileId: String) throws {
-        for tbl in ["kp_mastery", "review_items", "attempts", "mistakes", "experiment_runs", "exam_sessions", "project_progress", "sessions", "settings"] {
+        for tbl in ["kp_mastery", "review_items", "attempts", "mistakes", "experiment_runs", "exam_sessions", "project_progress", "sessions", "settings", "history_dictation_progress"] {
             try db.run("DELETE FROM \(tbl) WHERE profile_id = ?", bindings: [.text(profileId)])
         }
     }
