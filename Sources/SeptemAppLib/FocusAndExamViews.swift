@@ -290,9 +290,31 @@ public struct ActivityHostView: View {
             ChineseStudioView(
                 poems: app.content.poems,
                 masterpieces: app.content.masterpieces,
+                recitationPassages: app.content.recitationPassages,
+                recitationPlan: app.content.recitationPlan,
+                recitationWordlists: app.content.recitationWordlists,
+                speech: app.speech,
+                recitationProgress: app.recitationProgressMap,
+                recitationMistakes: app.recitationMistakes,
                 onSpeak: { text in app.speech.speak(text, language: "zh-CN") },
                 onOpenKP: { targetKP, targetMode in
                     app.openKP(targetKP, mode: targetMode == "practice" ? .practice : .guide)
+                },
+                onSaveRecitationProgress: { rec in
+                    try? app.userStore.saveRecitationProgress(profileId: app.activeProfile.id, record: rec)
+                    app.reloadUserData()
+                },
+                onRecordRecitationMistake: { pid, expected, ctx, wrong in
+                    try? app.userStore.recordRecitationMistake(profileId: app.activeProfile.id, passageId: pid, expectedToken: expected, contextText: ctx, wrongText: wrong)
+                    app.reloadUserData()
+                },
+                onResolveRecitationMistake: { pid, expected, resolved in
+                    try? app.userStore.resolveRecitationMistake(profileId: app.activeProfile.id, passageId: pid, expectedToken: expected, resolved: resolved)
+                    app.reloadUserData()
+                },
+                onSyncKPMastery: { targetKP, q in
+                    _ = try? app.userStore.recordReviewQuality(profileId: app.activeProfile.id, kpId: targetKP, quality: q)
+                    app.reloadUserData()
                 }
             )
         case "english":

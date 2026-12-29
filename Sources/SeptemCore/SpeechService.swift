@@ -16,14 +16,16 @@ public final class SpeechService: NSObject, ObservableObject, AVSpeechSynthesize
     @Published public var micPermissionDenied: Bool = false
     @Published public var waveformLevels: [Float] = Array(repeating: 0.15, count: 28)
     @Published public var recordingDuration: TimeInterval = 0
+    public var onUtteranceFinished: (() -> Void)?
 
     public override init() {
         super.init()
         synthesizer.delegate = self
     }
 
-    public func speak(_ text: String, language: String = "en-US", rateMultiplier: Double = 1.0) {
+    public func speak(_ text: String, language: String = "en-US", rateMultiplier: Double = 1.0, onFinished: (() -> Void)? = nil) {
         stopSpeaking()
+        self.onUtteranceFinished = onFinished
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = AVSpeechSynthesisVoice(language: language)
         let baseRate = Double(AVSpeechUtteranceDefaultSpeechRate)
@@ -33,6 +35,7 @@ public final class SpeechService: NSObject, ObservableObject, AVSpeechSynthesize
     }
 
     public func stopSpeaking() {
+        onUtteranceFinished = nil
         if synthesizer.isSpeaking {
             synthesizer.stopSpeaking(at: .immediate)
         }
@@ -42,6 +45,9 @@ public final class SpeechService: NSObject, ObservableObject, AVSpeechSynthesize
     public nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
         Task { @MainActor in
             self.isSpeaking = false
+            let cb = self.onUtteranceFinished
+            self.onUtteranceFinished = nil
+            cb?()
         }
     }
 

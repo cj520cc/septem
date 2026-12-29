@@ -285,6 +285,41 @@ public struct SubjectCenterView: View {
                     }.buttonStyle(PaperSecondaryButtonStyle())
                 }
 
+                if subject == .chinese && !app.content.recitationPlan.isEmpty {
+                    let doneDays = app.content.recitationPlan.filter { day in
+                        !day.tasks.isEmpty && day.tasks.allSatisfy { t in
+                            let id = t.passageId ?? t.wordlistRef ?? ""
+                            guard let rec = app.recitationProgressMap[id] else { return false }
+                            return t.requiredModes.allSatisfy { mode in
+                                switch mode {
+                                case "recite": return rec.recitePassed
+                                case "dictate": return rec.dictationPassed
+                                case "notes": return rec.notesPassed
+                                case "theme": return rec.themePassed
+                                default: return true
+                                }
+                            }
+                        }
+                    }.count
+                    PaperCard(padding: 16, background: col.tint, borderColor: col.main.opacity(0.35)) {
+                        HStack(spacing: 14) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("八上期末 20 天背诵默写过关计划 · 山水行旅闯关图")
+                                    .font(SeptemFonts.reading(17, weight: .semibold))
+                                    .foregroundStyle(col.deep)
+                                Text("27 篇古诗文（18 诗词 + 9 文言文）+ 第四、五单元 137 词听写 · 已过关 \(doneDays) / 20 天")
+                                    .font(SeptemFonts.ui(12.5))
+                                    .foregroundStyle(SeptemPalette.ink2)
+                            }
+                            Spacer()
+                            Button("进入背诵闯关") {
+                                app.openKP("chi.kp.g8a_poems", mode: .lab)
+                            }
+                            .buttonStyle(SubjectPrimaryButtonStyle(subject: col, compact: true))
+                        }
+                    }
+                }
+
                 // Chapters / volumes
                 VStack(alignment: .leading, spacing: 10) {
                     SectionLabel("教材册次与章节映射 · 共 \(chapters.count) \(subject == .physics ? "章" : "册")")

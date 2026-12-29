@@ -56,6 +56,8 @@ public final class AppState: ObservableObject {
     @Published public var snapshots: [SnapshotMeta] = []
     @Published public var projectProgressMap: [String: ProjectProgress] = [:]
     @Published public var historyDictationMap: [String: HistoryDictationProgress] = [:]
+    @Published public var recitationProgressMap: [String: RecitationProgressRecord] = [:]
+    @Published public var recitationMistakes: [RecitationMistakeRecord] = []
 
     public var isFocusMode: Bool {
         switch route {
@@ -132,6 +134,8 @@ public final class AppState: ObservableObject {
         snapshots = userStore.listSnapshots(profileId: pid)
         projectProgressMap = userStore.listProjectProgress(profileId: pid)
         historyDictationMap = userStore.historyDictationProgress(profileId: pid)
+        recitationProgressMap = userStore.recitationProgress(profileId: pid)
+        recitationMistakes = userStore.recitationMistakes(profileId: pid)
     }
 
     public func showToast(_ msg: String) {

@@ -6,6 +6,7 @@ import SwiftUI
 
 public struct ChineseStudioView: View {
     public enum ChiTab: String, CaseIterable, Hashable {
+        case recitation = "背诵闯关"
         case poetry = "古诗文"
         case classics = "名著导读"
         case writing = "写作工作台"
@@ -20,27 +21,83 @@ public struct ChineseStudioView: View {
 
     public let poems: [PoemEntry]
     public let masterpieces: [MasterpieceEntry]
+    public let recitationPassages: [RecitationPassage]
+    public let recitationPlan: [RecitationDayPlan]
+    public let recitationWordlists: [RecitationWordlistGroup]
+    public let speech: SpeechService?
+    public let recitationProgress: [String: RecitationProgressRecord]
+    public let recitationMistakes: [RecitationMistakeRecord]
     public var onSpeak: ((String) -> Void)?
     public var onOpenKP: ((String, String) -> Void)?
+    public var onSaveRecitationProgress: ((RecitationProgressRecord) -> Void)?
+    public var onRecordRecitationMistake: ((String, String, String, String) -> Void)?
+    public var onResolveRecitationMistake: ((String, String, Bool) -> Void)?
+    public var onSyncKPMastery: ((String, Int) -> Void)?
 
-    @State private var tab: ChiTab = .poetry
+    @State private var tab: ChiTab = .recitation
     @State private var readerTab: ReaderTab = .note
-    @State private var selectedPoemId: String = "poem.57" // Default 题西林壁 matching poem-reader.html
+    @State private var selectedPoemId: String = "poem.16" // Default 黄鹤楼 (八上)
     @State private var searchText: String = ""
-    @State private var dictationInput: String = ""
-    @State private var showDiff: Bool = false
     @State private var showPinyin: Bool = true
-    @State private var bookmarked: Set<String> = []
+    @State private var localBookmarked: Set<String> = []
     @State private var selectedBookIdx: Int = 0
     @State private var essayDraft: String = ""
+    @StateObject private var fallbackSpeech = SpeechService()
 
     private let chi = SubjectColorSet.forSubject("chinese")
 
-    public init(poems: [PoemEntry], masterpieces: [MasterpieceEntry], onSpeak: ((String) -> Void)? = nil, onOpenKP: ((String, String) -> Void)? = nil) {
+    public init(
+        poems: [PoemEntry],
+        masterpieces: [MasterpieceEntry],
+        recitationPassages: [RecitationPassage] = [],
+        recitationPlan: [RecitationDayPlan] = [],
+        recitationWordlists: [RecitationWordlistGroup] = [],
+        speech: SpeechService? = nil,
+        recitationProgress: [String: RecitationProgressRecord] = [:],
+        recitationMistakes: [RecitationMistakeRecord] = [],
+        onSpeak: ((String) -> Void)? = nil,
+        onOpenKP: ((String, String) -> Void)? = nil,
+        onSaveRecitationProgress: ((RecitationProgressRecord) -> Void)? = nil,
+        onRecordRecitationMistake: ((String, String, String, String) -> Void)? = nil,
+        onResolveRecitationMistake: ((String, String, Bool) -> Void)? = nil,
+        onSyncKPMastery: ((String, Int) -> Void)? = nil
+    ) {
         self.poems = poems
         self.masterpieces = masterpieces
+        self.recitationPassages = recitationPassages
+        self.recitationPlan = recitationPlan
+        self.recitationWordlists = recitationWordlists
+        self.speech = speech
+        self.recitationProgress = recitationProgress
+        self.recitationMistakes = recitationMistakes
         self.onSpeak = onSpeak
         self.onOpenKP = onOpenKP
+        self.onSaveRecitationProgress = onSaveRecitationProgress
+        self.onRecordRecitationMistake = onRecordRecitationMistake
+        self.onResolveRecitationMistake = onResolveRecitationMistake
+        self.onSyncKPMastery = onSyncKPMastery
+    }
+
+    private func passage(forPoem poemId: String) -> RecitationPassage? {
+        recitationPassages.first { $0.poemId == poemId }
+    }
+
+    private func isBookmarked(poemId: String) -> Bool {
+        if let rec = recitationProgress[poemId] { return rec.bookmarked }
+        if let p = passage(forPoem: poemId), let rec = recitationProgress[p.id] { return rec.bookmarked }
+        return localBookmarked.contains(poemId)
+    }
+
+    private func toggleBookmark(poemId: String) {
+        let key = passage(forPoem: poemId)?.id ?? poemId
+        let next = !isBookmarked(poemId: poemId)
+        if let onSaveRecitationProgress {
+            var rec = recitationProgress[key] ?? RecitationProgressRecord(targetId: key)
+            rec.bookmarked = next
+            onSaveRecitationProgress(rec)
+        } else {
+            if next { localBookmarked.insert(poemId) } else { localBookmarked.remove(poemId) }
+        }
     }
 
     public var body: some View {
@@ -50,6 +107,29 @@ public struct ChineseStudioView: View {
                 Spacer()
             }
             switch tab {
+            case .recitation:
+                if recitationPassages.isEmpty {
+                    poetryView
+                } else {
+                    ChineseRecitationHubView(
+                        passages: recitationPassages,
+                        plan: recitationPlan,
+                        wordlists: recitationWordlists,
+                        speech: speech ?? fallbackSpeech,
+                        progressMap: recitationProgress,
+                        mistakes: recitationMistakes,
+                        onSaveProgress: onSaveRecitationProgress,
+                        onRecordMistake: onRecordRecitationMistake,
+                        onResolveMistake: onResolveRecitationMistake,
+                        onSyncKPMastery: onSyncKPMastery,
+                        onOpenReader: { poemId in
+                            selectedPoemId = poemId
+                            readerTab = .note
+                            tab = .poetry
+                        },
+                        onOpenKP: onOpenKP
+                    )
+                }
             case .poetry: poetryView
             case .classics: classicsView
             case .writing: writingWorkbench
@@ -72,17 +152,16 @@ public struct ChineseStudioView: View {
                         VStack(spacing: 3) {
                             ForEach(filtered) { p in
                                 let active = p.id == poem?.id
+                                let saved = isBookmarked(poemId: p.id)
                                 Button {
                                     selectedPoemId = p.id
-                                    dictationInput = ""
-                                    showDiff = false
                                 } label: {
                                     HStack {
                                         Text(p.title).font(SeptemFonts.ui(13, weight: active ? .semibold : .regular)).lineLimit(1)
                                         Spacer()
-                                        Text(bookmarked.contains(p.id) ? "★" : p.author)
+                                        Text(saved ? "★" : p.author)
                                             .font(SeptemFonts.ui(11))
-                                            .foregroundStyle(bookmarked.contains(p.id) ? chi.deep : SeptemPalette.muted)
+                                            .foregroundStyle(saved ? chi.deep : SeptemPalette.muted)
                                     }
                                     .foregroundStyle(active ? chi.deep : SeptemPalette.ink)
                                     .padding(.horizontal, 10).padding(.vertical, 7)
@@ -99,13 +178,15 @@ public struct ChineseStudioView: View {
             .frame(width: 230)
 
             if let poem {
-                let isSaved = bookmarked.contains(poem.id)
+                let isSaved = isBookmarked(poemId: poem.id)
+                let matchedPassage = passage(forPoem: poem.id)
+                let subtitle = matchedPassage.map { "\(poem.dynasty) · \(poem.author) · \($0.source) · \($0.requirementLabel)" } ?? "\(poem.dynasty) · \(poem.author)"
                 PaperCard(padding: 26) {
                     VStack(alignment: .leading, spacing: 16) {
                         HStack(alignment: .top) {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(poem.title).font(SeptemFonts.reading(28, weight: .semibold)).foregroundStyle(SeptemPalette.ink)
-                                Text("\(poem.dynasty) · \(poem.author) · 课标 60 篇").font(SeptemFonts.ui(13)).foregroundStyle(SeptemPalette.muted)
+                                Text(subtitle).font(SeptemFonts.ui(13)).foregroundStyle(SeptemPalette.muted)
                             }
                             Spacer()
                             HStack(spacing: 8) {
@@ -113,10 +194,8 @@ public struct ChineseStudioView: View {
                                     .buttonStyle(PaperSecondaryButtonStyle(compact: true))
                                 Button("朗读") { onSpeak?(poem.lines) }
                                     .buttonStyle(PaperSecondaryButtonStyle(compact: true))
-                                Button(isSaved ? "★ 已收藏" : "加入收藏") {
-                                    if isSaved { bookmarked.remove(poem.id) } else { bookmarked.insert(poem.id) }
-                                }
-                                .buttonStyle(PaperSecondaryButtonStyle(compact: true))
+                                Button(isSaved ? "★ 已收藏" : "加入收藏") { toggleBookmark(poemId: poem.id) }
+                                    .buttonStyle(PaperSecondaryButtonStyle(compact: true))
                                 Button("背诵默写") { readerTab = .dictation }
                                     .buttonStyle(SubjectPrimaryButtonStyle(subject: chi, compact: true))
                             }
@@ -132,10 +211,10 @@ public struct ChineseStudioView: View {
                         }
 
                         Text(poem.lines)
-                            .font(SeptemFonts.reading(24))
-                            .lineSpacing(12)
+                            .font(SeptemFonts.reading(22))
+                            .lineSpacing(10)
                             .foregroundStyle(SeptemPalette.ink)
-                            .padding(.vertical, 10)
+                            .padding(.vertical, 8)
 
                         HStack(spacing: 8) {
                             ForEach(poem.imagery, id: \.self) { im in
@@ -149,13 +228,38 @@ public struct ChineseStudioView: View {
 
                         switch readerTab {
                         case .note:
-                            VStack(alignment: .leading, spacing: 6) {
-                                SectionLabel("核心词注")
-                                Text("《\(poem.title)》核心意象为「\(poem.imagery.joined(separator: "、"))」。背诵时请结合语境辨析同音字与实词本义。")
-                                    .font(SeptemFonts.ui(14)).foregroundStyle(SeptemPalette.ink2)
+                            if let mp = matchedPassage, !mp.notes.isEmpty {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    SectionLabel("教材课下注释（共 \(mp.notes.count) 条 · 点击可朗读）")
+                                    ForEach(mp.notes, id: \.term) { n in
+                                        Button {
+                                            onSpeak?(n.term + "，" + n.meaning)
+                                        } label: {
+                                            HStack(alignment: .top, spacing: 10) {
+                                                Text(n.term).font(SeptemFonts.reading(14.5, weight: .semibold)).foregroundStyle(chi.deep)
+                                                Text(n.pinyin).font(SeptemFonts.mono(12)).foregroundStyle(SeptemPalette.muted)
+                                                Text(n.meaning).font(SeptemFonts.ui(13.5)).foregroundStyle(SeptemPalette.ink)
+                                                Spacer()
+                                                if let tag = n.tag {
+                                                    SubjectCapsule(title: tag, subject: chi)
+                                                }
+                                            }
+                                            .padding(8)
+                                            .background(SeptemPalette.paper)
+                                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            } else {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    SectionLabel("课下注释")
+                                    Text("暂无逐条课下注释，可结合译文与赏析理解。")
+                                        .font(SeptemFonts.ui(14)).foregroundStyle(SeptemPalette.ink2)
+                                }
+                                .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                                .background(SeptemPalette.paper).clipShape(RoundedRectangle(cornerRadius: 10))
                             }
-                            .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(SeptemPalette.paper).clipShape(RoundedRectangle(cornerRadius: 10))
                         case .translation:
                             Text(poem.translation)
                                 .font(SeptemFonts.ui(14.5)).lineSpacing(5).foregroundStyle(SeptemPalette.ink)
@@ -167,33 +271,22 @@ public struct ChineseStudioView: View {
                                 .padding(14).frame(maxWidth: .infinity, alignment: .leading)
                                 .background(chi.tint).clipShape(RoundedRectangle(cornerRadius: 10))
                         case .dictation:
-                            VStack(alignment: .leading, spacing: 10) {
-                                HStack(spacing: 10) {
-                                    TextField("输入背诵的诗句进行逐字比对…", text: $dictationInput)
-                                        .textFieldStyle(.roundedBorder)
-                                    Button("批改") { showDiff = true }
-                                        .buttonStyle(SubjectPrimaryButtonStyle(subject: chi, compact: true))
-                                }
-                                if showDiff {
-                                    let res = ChineseDictationDiff.compare(expected: poem.lines, input: dictationInput)
-                                    Text(String(format: "匹配准确率：%.0f%%", res.accuracy * 100))
-                                        .font(SeptemFonts.mono(13, weight: .semibold))
-                                        .foregroundStyle(res.accuracy >= 0.9 ? SeptemPalette.success : SeptemPalette.error)
-                                    ScrollView(.horizontal, showsIndicators: false) {
-                                        HStack(spacing: 4) {
-                                            ForEach(res.tokens) { tok in
-                                                let ok = tok.kind == .match
-                                                VStack(spacing: 1) {
-                                                    Text(tok.expected ?? tok.char).font(SeptemFonts.reading(15))
-                                                    Text(ok ? "✓" : (tok.kind == .missing ? "缺" : (tok.kind == .wrong ? "误" : "多")))
-                                                        .font(.system(size: 8.5))
-                                                        .foregroundStyle(ok ? SeptemPalette.success : SeptemPalette.error)
-                                                }
-                                                .padding(.horizontal, 5).padding(.vertical, 3)
-                                                .background(ok ? SeptemPalette.successTint : SeptemPalette.errorTint)
-                                                .clipShape(RoundedRectangle(cornerRadius: 4))
-                                            }
-                                        }
+                            let expectedLines = matchedPassage?.segments.flatMap(\.lines).map(\.text)
+                                ?? poem.lines.split(separator: "\n").map(String.init)
+                            ChineseLineDictationView(
+                                title: "《\(poem.title)》逐句精批默写",
+                                expectedLines: expectedLines,
+                                accent: chi
+                            ) { diff in
+                                if let mp = matchedPassage {
+                                    for w in diff.wrongEntries where w.kind != "多字" {
+                                        onRecordRecitationMistake?(mp.id, w.expected, w.contextLine, w.actual)
+                                    }
+                                    if diff.isExactPass, let onSaveRecitationProgress {
+                                        var rec = recitationProgress[mp.id] ?? RecitationProgressRecord(targetId: mp.id)
+                                        rec.dictationPassed = true
+                                        rec.bestDictationAccuracy = 1.0
+                                        onSaveRecitationProgress(rec)
                                     }
                                 }
                             }

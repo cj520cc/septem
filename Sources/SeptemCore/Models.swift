@@ -552,6 +552,167 @@ public struct SnapshotMeta: Codable, Identifiable, Sendable {
     public var byteSize: Int64
 }
 
+public struct RecitationLine: Codable, Hashable, Sendable {
+    public let text: String
+    public let pinyin: String
+    public let translation: String
+}
+
+public struct RecitationSegment: Codable, Hashable, Sendable {
+    public let index: Int
+    public let label: String
+    public let lines: [RecitationLine]
+}
+
+public struct RecitationNote: Codable, Hashable, Sendable {
+    public let term: String
+    public let pinyin: String
+    public let meaning: String
+    public let tag: String?
+}
+
+public struct RecitationTypoTrap: Codable, Hashable, Sendable {
+    public let correctLine: String
+    public let wrongLine: String
+    public let wrongChar: String
+    public let correctChar: String
+    public let explanation: String
+}
+
+public struct RecitationClassicLine: Codable, Hashable, Sendable {
+    public let prompt: String
+    public let answer: String
+}
+
+public struct RecitationPassage: Codable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let poemId: String?
+    public let title: String
+    public let fullTitle: String
+    public let author: String
+    public let dynasty: String
+    public let source: String
+    public let category: String
+    public let requirement: String
+    public let requirementLabel: String
+    public let totalSegments: Int
+    public let segments: [RecitationSegment]
+    public let notes: [RecitationNote]
+    public let themeKeywords: [String]
+    public let themeSummary: String
+    public let pitfallChars: [String]
+    public let typoTraps: [RecitationTypoTrap]
+    public let classicLines: [RecitationClassicLine]
+
+    public func fullText(fromSegment: Int = 1, toSegment: Int? = nil) -> String {
+        let upper = toSegment ?? totalSegments
+        return segments
+            .filter { $0.index >= fromSegment && $0.index <= upper }
+            .flatMap(\.lines)
+            .map(\.text)
+            .joined()
+    }
+}
+
+public struct RecitationWordItem: Codable, Hashable, Sendable {
+    public let word: String
+    public let pinyin: String
+
+    public init(word: String, pinyin: String) {
+        self.word = word
+        self.pinyin = pinyin
+    }
+}
+
+public struct RecitationWordlistGroup: Codable, Identifiable, Hashable, Sendable {
+    public var id: String { lessonTitle }
+    public let unitLabel: String
+    public let lessonTitle: String
+    public let words: [RecitationWordItem]
+}
+
+public struct RecitationTaskRef: Codable, Hashable, Sendable {
+    public let passageId: String?
+    public let wordlistRef: String?
+    public let fromSegment: Int?
+    public let toSegment: Int?
+    public let requiredModes: [String]
+    public let isOptionalOriginal: Bool?
+}
+
+public struct RecitationDayPlan: Codable, Identifiable, Hashable, Sendable {
+    public var id: Int { dayIndex }
+    public let dayIndex: Int
+    public let defaultDate: String
+    public let sourceText: String
+    public let tasks: [RecitationTaskRef]
+}
+
+public struct RecitationProgressRecord: Codable, Identifiable, Sendable {
+    public var id: String { targetId }
+    public var targetId: String
+    public var recitePassed: Bool
+    public var dictationPassed: Bool
+    public var notesPassed: Bool
+    public var themePassed: Bool
+    public var bestDictationAccuracy: Double
+    public var stars: Int
+    public var checkinDayIndex: Int?
+    public var passedAt: Int64?
+    public var nextReviewAt: Int64?
+    public var reviewCount: Int
+    public var bookmarked: Bool
+
+    public init(
+        targetId: String,
+        recitePassed: Bool = false,
+        dictationPassed: Bool = false,
+        notesPassed: Bool = false,
+        themePassed: Bool = false,
+        bestDictationAccuracy: Double = 0,
+        stars: Int = 0,
+        checkinDayIndex: Int? = nil,
+        passedAt: Int64? = nil,
+        nextReviewAt: Int64? = nil,
+        reviewCount: Int = 0,
+        bookmarked: Bool = false
+    ) {
+        self.targetId = targetId
+        self.recitePassed = recitePassed
+        self.dictationPassed = dictationPassed
+        self.notesPassed = notesPassed
+        self.themePassed = themePassed
+        self.bestDictationAccuracy = bestDictationAccuracy
+        self.stars = stars
+        self.checkinDayIndex = checkinDayIndex
+        self.passedAt = passedAt
+        self.nextReviewAt = nextReviewAt
+        self.reviewCount = reviewCount
+        self.bookmarked = bookmarked
+    }
+}
+
+public struct RecitationMistakeRecord: Codable, Identifiable, Sendable {
+    public var id: String { "\(passageId)::\(expectedToken)" }
+    public var passageId: String
+    public var expectedToken: String
+    public var contextText: String
+    public var wrongText: String
+    public var errorCount: Int
+    public var resolved: Bool
+    public var lastSeenAt: Int64
+
+    public init(passageId: String, expectedToken: String, contextText: String, wrongText: String, errorCount: Int = 1, resolved: Bool = false, lastSeenAt: Int64) {
+        self.passageId = passageId
+        self.expectedToken = expectedToken
+        self.contextText = contextText
+        self.wrongText = wrongText
+        self.errorCount = errorCount
+        self.resolved = resolved
+        self.lastSeenAt = lastSeenAt
+    }
+}
+
 public struct HistoryDictationProgress: Codable, Identifiable, Sendable {
     public var id: String { lessonKey }
     public var lessonKey: String
@@ -581,6 +742,8 @@ public struct BackupDataPayload: Codable, Sendable {
     public var sessions: [StudySession]
     public var settings: [String: String]
     public var historyDictationProgress: [HistoryDictationProgress]?
+    public var recitationProgress: [RecitationProgressRecord]?
+    public var recitationMistakes: [RecitationMistakeRecord]?
 }
 
 public struct BackupEnvelope: Codable, Sendable {

@@ -115,6 +115,21 @@ public final class UserStore {
             stars INTEGER, passed_at INTEGER, attempts INTEGER,
             PRIMARY KEY (profile_id, lesson_key)
         );
+        CREATE TABLE IF NOT EXISTS recitation_progress (
+            profile_id TEXT, target_id TEXT,
+            recite_passed INTEGER DEFAULT 0, dictation_passed INTEGER DEFAULT 0,
+            notes_passed INTEGER DEFAULT 0, theme_passed INTEGER DEFAULT 0,
+            best_dictation_accuracy REAL DEFAULT 0, stars INTEGER DEFAULT 0,
+            checkin_day_index INTEGER, passed_at INTEGER, next_review_at INTEGER,
+            review_count INTEGER DEFAULT 0, bookmarked INTEGER DEFAULT 0,
+            PRIMARY KEY (profile_id, target_id)
+        );
+        CREATE TABLE IF NOT EXISTS recitation_mistakes (
+            profile_id TEXT, passage_id TEXT, expected_token TEXT,
+            context_text TEXT, wrong_text TEXT, error_count INTEGER DEFAULT 1,
+            resolved INTEGER DEFAULT 0, last_seen_at INTEGER,
+            PRIMARY KEY (profile_id, passage_id, expected_token)
+        );
         """)
     }
 
@@ -391,6 +406,85 @@ public final class UserStore {
         )
     }
 
+    public func recitationProgress(profileId: String) -> [String: RecitationProgressRecord] {
+        let rows = (try? db.query("SELECT * FROM recitation_progress WHERE profile_id = ?", bindings: [.text(profileId)])) ?? []
+        var out: [String: RecitationProgressRecord] = [:]
+        for r in rows {
+            let tid = r["target_id"]?.stringValue ?? ""
+            out[tid] = RecitationProgressRecord(
+                targetId: tid,
+                recitePassed: (r["recite_passed"]?.intValue ?? 0) != 0,
+                dictationPassed: (r["dictation_passed"]?.intValue ?? 0) != 0,
+                notesPassed: (r["notes_passed"]?.intValue ?? 0) != 0,
+                themePassed: (r["theme_passed"]?.intValue ?? 0) != 0,
+                bestDictationAccuracy: r["best_dictation_accuracy"]?.doubleValue ?? 0,
+                stars: r["stars"]?.intValue ?? 0,
+                checkinDayIndex: r["checkin_day_index"]?.intValue,
+                passedAt: r["passed_at"]?.int64Value,
+                nextReviewAt: r["next_review_at"]?.int64Value,
+                reviewCount: r["review_count"]?.intValue ?? 0,
+                bookmarked: (r["bookmarked"]?.intValue ?? 0) != 0
+            )
+        }
+        return out
+    }
+
+    public func saveRecitationProgress(profileId: String, record: RecitationProgressRecord) throws {
+        try db.run(
+            """
+            INSERT OR REPLACE INTO recitation_progress (
+                profile_id, target_id, recite_passed, dictation_passed, notes_passed, theme_passed,
+                best_dictation_accuracy, stars, checkin_day_index, passed_at, next_review_at, review_count, bookmarked
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+            """,
+            bindings: [
+                .text(profileId), .text(record.targetId),
+                .int(record.recitePassed ? 1 : 0), .int(record.dictationPassed ? 1 : 0),
+                .int(record.notesPassed ? 1 : 0), .int(record.themePassed ? 1 : 0),
+                .double(record.bestDictationAccuracy), .int(Int64(record.stars)),
+                record.checkinDayIndex.map { .int(Int64($0)) } ?? .null,
+                record.passedAt.map { .int($0) } ?? .null,
+                record.nextReviewAt.map { .int($0) } ?? .null,
+                .int(Int64(record.reviewCount)),
+                .int(record.bookmarked ? 1 : 0)
+            ]
+        )
+    }
+
+    public func recitationMistakes(profileId: String) -> [RecitationMistakeRecord] {
+        let rows = (try? db.query("SELECT * FROM recitation_mistakes WHERE profile_id = ? ORDER BY last_seen_at DESC", bindings: [.text(profileId)])) ?? []
+        return rows.map {
+            RecitationMistakeRecord(
+                passageId: $0["passage_id"]?.stringValue ?? "",
+                expectedToken: $0["expected_token"]?.stringValue ?? "",
+                contextText: $0["context_text"]?.stringValue ?? "",
+                wrongText: $0["wrong_text"]?.stringValue ?? "",
+                errorCount: $0["error_count"]?.intValue ?? 1,
+                resolved: ($0["resolved"]?.intValue ?? 0) != 0,
+                lastSeenAt: $0["last_seen_at"]?.int64Value ?? 0
+            )
+        }
+    }
+
+    public func recordRecitationMistake(profileId: String, passageId: String, expectedToken: String, contextText: String, wrongText: String) throws {
+        let now = Int64(Date().timeIntervalSince1970)
+        let existing = (try? db.query(
+            "SELECT error_count FROM recitation_mistakes WHERE profile_id = ? AND passage_id = ? AND expected_token = ?",
+            bindings: [.text(profileId), .text(passageId), .text(expectedToken)]
+        ))?.first?["error_count"]?.intValue ?? 0
+        try db.run(
+            "INSERT OR REPLACE INTO recitation_mistakes (profile_id, passage_id, expected_token, context_text, wrong_text, error_count, resolved, last_seen_at) VALUES (?,?,?,?,?,?,0,?)",
+            bindings: [.text(profileId), .text(passageId), .text(expectedToken), .text(contextText), .text(wrongText), .int(Int64(existing + 1)), .int(now)]
+        )
+    }
+
+    public func resolveRecitationMistake(profileId: String, passageId: String, expectedToken: String, resolved: Bool = true) throws {
+        try db.run(
+            "UPDATE recitation_mistakes SET resolved = ? WHERE profile_id = ? AND passage_id = ? AND expected_token = ?",
+            bindings: [.int(resolved ? 1 : 0), .text(profileId), .text(passageId), .text(expectedToken)]
+        )
+    }
+
     public func listSessions(profileId: String) -> [StudySession] {
         let rows = (try? db.query("SELECT * FROM sessions WHERE profile_id = ? ORDER BY started_at DESC", bindings: [.text(profileId)])) ?? []
         return rows.map {
@@ -441,10 +535,12 @@ public final class UserStore {
         let sess = listSessions(profileId: profileId).filter { subjectScope == nil || $0.subjectId == subjectScope }
         let set = allSettings(profileId: profileId)
         let hd = Array(historyDictationProgress(profileId: profileId).values).filter { validKPs?.contains($0.kpId) ?? true }
+        let rp = (subjectScope == nil || subjectScope == "chinese") ? Array(recitationProgress(profileId: profileId).values) : []
+        let rm = (subjectScope == nil || subjectScope == "chinese") ? recitationMistakes(profileId: profileId) : []
         return BackupDataPayload(
             kpMastery: m, reviewItems: r, attempts: a, mistakes: mk,
             experimentRuns: exp, projectProgress: proj, sessions: sess, settings: set,
-            historyDictationProgress: hd
+            historyDictationProgress: hd, recitationProgress: rp, recitationMistakes: rm
         )
     }
 
@@ -520,6 +616,15 @@ public final class UserStore {
             for rec in env.data.historyDictationProgress ?? [] {
                 try saveHistoryDictationProgress(profileId: profileId, record: rec)
             }
+            for rec in env.data.recitationProgress ?? [] {
+                try saveRecitationProgress(profileId: profileId, record: rec)
+            }
+            for mk in env.data.recitationMistakes ?? [] {
+                try db.run(
+                    "INSERT OR REPLACE INTO recitation_mistakes (profile_id, passage_id, expected_token, context_text, wrong_text, error_count, resolved, last_seen_at) VALUES (?,?,?,?,?,?,?,?)",
+                    bindings: [.text(profileId), .text(mk.passageId), .text(mk.expectedToken), .text(mk.contextText), .text(mk.wrongText), .int(Int64(mk.errorCount)), .int(mk.resolved ? 1 : 0), .int(mk.lastSeenAt)]
+                )
+            }
         }
         return env
     }
@@ -568,7 +673,7 @@ public final class UserStore {
     }
 
     private func clearProfileDataInternal(profileId: String) throws {
-        for tbl in ["kp_mastery", "review_items", "attempts", "mistakes", "experiment_runs", "exam_sessions", "project_progress", "sessions", "settings", "history_dictation_progress"] {
+        for tbl in ["kp_mastery", "review_items", "attempts", "mistakes", "experiment_runs", "exam_sessions", "project_progress", "sessions", "settings", "history_dictation_progress", "recitation_progress", "recitation_mistakes"] {
             try db.run("DELETE FROM \(tbl) WHERE profile_id = ?", bindings: [.text(profileId)])
         }
     }

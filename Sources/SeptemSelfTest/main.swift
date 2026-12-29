@@ -35,7 +35,7 @@ runTest("ContentPackIntegrityAndCounts") {
     expect(store.checksumVerified, "checksumVerified should be true")
     expect(store.subjects.count == 7, "expected 7 subjects, got \(store.subjects.count)")
     expect(store.manifest.stats["primaryVolumes"] == 33, "expected 33 primary volumes")
-    expect(store.poems.count == 60, "expected 60 poems, got \(store.poems.count)")
+    expect(store.poems.count == 74, "expected 74 poems (60 base + 14 G8A), got \(store.poems.count)")
     expect(store.masterpieces.count == 13, "expected 13 masterpieces, got \(store.masterpieces.count)")
     expect(store.masterpieces.first?.id == "book.1" && store.masterpieces.first?.title == "《朝花夕拾》", "book.1 preserved")
     expect(store.masterpieces.last?.id == "book.13" && store.masterpieces.last?.title == "《红岩》", "book.13 is 《红岩》")
@@ -323,7 +323,7 @@ runTest("Issues3To9ContentIngestion") {
     let store = try ContentStore(verifyChecksum: true)
     expect(store.knowledgePoints.count >= 66, "expected >=66 active KPs, got \(store.knowledgePoints.count)")
     expect(store.items.count >= 360, "expected >=360 active items, got \(store.items.count)")
-    expect(store.unitExams.count == 13, "expected 13 active unit exams, got \(store.unitExams.count)")
+    expect(store.unitExams.count == 14, "expected 14 active unit exams, got \(store.unitExams.count)")
 
     let requiredUnits: Set<String> = [
         "phy.u.mech_motion", "phy.u.sound", "phy.u.phase_change", "phy.u.optics", "phy.u.lens_app", "phy.u.mass_density",
@@ -522,6 +522,83 @@ runTest("Issue13HistoryG8ADictationAndGames") {
     expect(ustore.historyDictationProgress(profileId: "default").isEmpty, "clear must remove history dictation progress")
     _ = try ustore.importBackupData(backup, into: "default", createPreSnapshot: false)
     expect(ustore.historyDictationProgress(profileId: "default")["his.d.his.kp.g8a.opium.0"]?.stars == 2, "backup roundtrip must restore history dictation progress")
+}
+
+// 16. Issue #12 Chinese G8A 20-Day Recitation Plan, 27 Verified Passages, Wordlists & Persistence
+runTest("Issue12ChineseG8ARecitation20Days") {
+    let store = try ContentStore(verifyChecksum: true)
+    expect(store.recitationPassages.count == 27, "expected 27 recitation passages, got \(store.recitationPassages.count)")
+    expect(store.recitationPassages.filter { $0.category == "poem" }.count == 18, "expected 18 poem/lyric passages")
+    expect(store.recitationPassages.filter { $0.category == "prose" }.count == 9, "expected 9 classical prose passages")
+    for p in store.recitationPassages {
+        let allLines = p.segments.flatMap(\.lines)
+        expect(!allLines.isEmpty, "passage \(p.id) has no lines")
+        expect(allLines.allSatisfy { !$0.text.isEmpty && !$0.pinyin.isEmpty && !$0.translation.isEmpty }, "passage \(p.id) has empty text/pinyin/translation")
+        if p.category == "prose" {
+            expect(p.notes.count >= 6, "prose passage \(p.id) should have >=6 real notes, got \(p.notes.count)")
+        }
+    }
+
+    // Verified textbook exact characters
+    let byId = Dictionary(uniqueKeysWithValues: store.recitationPassages.map { ($0.id, $0) })
+    expect(byId["rp.gui_sui_shou"]?.fullText().contains("腾蛇乘雾") == true, "《龟虽寿》 must use 腾蛇")
+    expect(byId["rp.qian_tang_hu"]?.fullText().contains("绿杨阴里白沙堤") == true, "《钱塘湖春行》 must use 绿杨阴里白沙堤")
+    expect(byId["rp.huang_he_lou"]?.fullText().contains("晴川历历汉阳树") == true, "《黄鹤楼》 must include 晴川历历汉阳树")
+    expect(byId["rp.chi_bi"]?.fullText().contains("折戟沉沙铁未销") == true, "《赤壁》 must use 折戟沉沙铁未销")
+    expect(byId["rp.xiang_jian_huan"]?.notes.contains { $0.term == "倩" && $0.pinyin.contains("qìng") } == true, "《相见欢》 倩 must be annotated qìng")
+
+    // 20-day deduplicated plan with valid IDs
+    expect(store.recitationPlan.count == 20, "expected 20 days, got \(store.recitationPlan.count)")
+    expect(store.recitationPlan.first?.defaultDate == "2026-12-29" && store.recitationPlan.last?.defaultDate == "2027-01-17", "plan dates must run 2026-12-29..2027-01-17")
+    for day in store.recitationPlan {
+        for t in day.tasks {
+            if let pid = t.passageId { expect(byId[pid] != nil, "day \(day.dayIndex) references missing passage \(pid)") }
+            if let wl = t.wordlistRef { expect(wl == "wordlist_4_5", "unexpected wordlistRef \(wl)") }
+        }
+    }
+
+    // 9 lessons / 137 words verified
+    expect(store.recitationWordlists.count == 9, "expected 9 wordlist lessons, got \(store.recitationWordlists.count)")
+    let totalWords = store.recitationWordlists.flatMap(\.words)
+    expect(totalWords.count == 137, "expected 137 words, got \(totalWords.count)")
+    expect(totalWords.allSatisfy { !$0.word.isEmpty && !$0.pinyin.isEmpty }, "all wordlist entries must have non-empty pinyin")
+
+    // Stable poem IDs & in-place sync
+    let p16 = store.poems.first { $0.id == "poem.16" }
+    let p26 = store.poems.first { $0.id == "poem.26" }
+    let p45 = store.poems.first { $0.id == "poem.45" }
+    expect(p16?.title == "黄鹤楼" && p16?.lines.contains("晴川历历汉阳树") == true, "poem.16 must be repaired 黄鹤楼")
+    expect(p26?.title == "赤壁" && p26?.lines.contains("折戟沉沙铁未销") == true, "poem.26 must be repaired 赤壁")
+    expect(p45?.author == "范仲淹", "poem.45 范仲淹《渔家傲·秋思》 must remain untouched")
+    expect(store.poems.contains { $0.id == "poem.61" && $0.title == "野望" }, "poem.61 must be 野望")
+    expect(store.poems.contains { $0.id == "poem.74" && $0.title.contains("如梦令") }, "poem.74 must be 如梦令")
+
+    // 《愚公移山》 4-segment scoping + multiline diff + 0-typo pass gate
+    guard let yg = byId["rp.yu_gong_yi_shan"] else { expect(false, "missing rp.yu_gong_yi_shan"); return }
+    expect(yg.totalSegments == 4 && yg.segments.count == 4, "《愚公移山》 must have 4 segments")
+    let seg12Lines = yg.segments.filter { $0.index <= 2 }.flatMap(\.lines).map(\.text)
+    let multilineInput = seg12Lines.joined(separator: "\n")
+    let exactDiff = ChineseRecitationDiffEngine.compareLines(expectedLines: seg12Lines, input: multilineInput)
+    expect(exactDiff.isExactPass && exactDiff.errorCount == 0, "seg 1-2 multiline dictation must pass with 0 errors, got \(exactDiff.errorCount)")
+    let typoInput = multilineInput.replacingOccurrences(of: "始一反焉", with: "始一返焉")
+    let typoDiff = ChineseRecitationDiffEngine.compareLines(expectedLines: seg12Lines, input: typoInput)
+    expect(!typoDiff.isExactPass && typoDiff.errorCount == 1, "single typo (反->返) must fail 0-typo gate with errorCount=1, got \(typoDiff.errorCount)")
+
+    // Persistence & backup roundtrip
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("septem_chi_\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: tmp) }
+    let ustore = try UserStore(directory: tmp, content: store, seedDemoIfEmpty: false)
+    let rec = RecitationProgressRecord(targetId: "rp.ye_wang", recitePassed: true, dictationPassed: true, bestDictationAccuracy: 1.0, stars: 3, checkinDayIndex: 1, passedAt: 1000, bookmarked: true)
+    try ustore.saveRecitationProgress(profileId: "default", record: rec)
+    try ustore.recordRecitationMistake(profileId: "default", passageId: "rp.ye_wang", expectedToken: "徙", contextText: "东皋薄暮望，徙倚欲何依。", wrongText: "徒")
+    expect(ustore.recitationProgress(profileId: "default")["rp.ye_wang"]?.bookmarked == true, "recitation bookmark must persist")
+    expect(ustore.recitationMistakes(profileId: "default").count == 1, "recitation mistake must persist")
+    let backup = try ustore.exportBackupData(profileId: "default", profileName: "test")
+    try ustore.clearProfileData(profileId: "default")
+    expect(ustore.recitationProgress(profileId: "default").isEmpty && ustore.recitationMistakes(profileId: "default").isEmpty, "clear must wipe recitation tables")
+    _ = try ustore.importBackupData(backup, into: "default", createPreSnapshot: false)
+    expect(ustore.recitationProgress(profileId: "default")["rp.ye_wang"]?.dictationPassed == true, "backup roundtrip must restore recitation progress")
+    expect(ustore.recitationMistakes(profileId: "default").first?.expectedToken == "徙", "backup roundtrip must restore recitation mistakes")
 }
 
 // Optional Retina screenshot exporter for docs/visual-learning/screenshots

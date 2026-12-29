@@ -1189,6 +1189,13 @@ def build():
     # =========================================================================
     packs_dir = os.path.join(ROOT, "scripts", "content_packs")
     all_masterpieces = list(MASTERPIECES)
+    all_poems = list(POEMS)
+    extra_datasets = {}
+    builtin_dataset_keys = {
+        "poems", "masterpieces", "elements", "equations", "molecules",
+        "provinces", "climate_stations", "history_events", "vocab",
+        "ipa", "shadow_sentences", "historical_sources", "grammar_cards",
+    }
     all_kps_count = len(KNOWLEDGE_POINTS)
     item_ids_all = {q[0] for q in all_items}
     item_kp_map = {q[0]: q[1] for q in all_items}
@@ -1326,6 +1333,15 @@ def build():
             for mp in pack.get("extra_masterpieces", []):
                 # Always append to preserve book.1..book.12 IDs!
                 all_masterpieces.append((mp["title"], mp["author"], mp["grade"], mp["summary"], mp["characters"], mp["theme"]))
+            for idx_str, p_obj in pack.get("poem_replacements", {}).items():
+                p_idx = int(idx_str)
+                assert 0 <= p_idx < len(POEMS), f"Invalid poem replacement index {p_idx}"
+                all_poems[p_idx] = (p_obj["title"], p_obj["author"], p_obj["dynasty"], p_obj["lines"], p_obj["pinyin"], p_obj["translation"], p_obj["appreciation"], p_obj["imagery"])
+            for p_obj in pack.get("extra_poems", []):
+                all_poems.append((p_obj["title"], p_obj["author"], p_obj["dynasty"], p_obj["lines"], p_obj["pinyin"], p_obj["translation"], p_obj["appreciation"], p_obj["imagery"]))
+            for ds_key, ds_val in pack.get("extra_datasets", {}).items():
+                assert ds_key not in builtin_dataset_keys, f"extra_datasets cannot override built-in key {ds_key}"
+                extra_datasets[ds_key] = ds_val
             for vl in pack.get("visual_lessons", []):
                 vl_id = vl["id"]
                 assert vl_id not in visual_lesson_ids, f"Duplicate visual lesson ID {vl_id} in {fname}"
@@ -1360,8 +1376,8 @@ def build():
             assert qid in item_ids_all, f"Unit exam {ex_id} references missing item {qid}"
 
     poems_json = [
-        {"id": f"poem.{i+1}", "title": t, "author": a, "dynasty": d, "lines": l, "pinyin": py, "translation": tr, "appreciation": ap, "imagery": im.split(",")}
-        for i, (t, a, d, l, py, tr, ap, im) in enumerate(POEMS)
+        {"id": f"poem.{i+1}", "title": t, "author": a, "dynasty": d, "lines": l, "pinyin": py, "translation": tr, "appreciation": ap, "imagery": im.split(",") if isinstance(im, str) else im}
+        for i, (t, a, d, l, py, tr, ap, im) in enumerate(all_poems)
     ]
     masterpieces_json = [
         {"id": f"book.{i+1}", "title": t, "author": a, "grade": g, "summary": s, "characters": ch, "theme": th}
@@ -1397,6 +1413,8 @@ def build():
         "historical_sources": HISTORICAL_SOURCES,
         "grammar_cards": GRAMMAR_CARDS,
     }
+    for k, v in extra_datasets.items():
+        datasets[k] = v
     for k, v in datasets.items():
         c.execute("INSERT INTO datasets VALUES (?,?)", (k, json.dumps(v, ensure_ascii=False)))
 
@@ -1520,7 +1538,7 @@ def build():
             "experiments": len(EXPERIMENTS),
             "activeExperiments": active_exp_count,
             "projects": len(all_projects),
-            "poems": len(POEMS),
+            "poems": len(all_poems),
             "masterpieces": len(all_masterpieces),
             "elements": len(ELEMENTS),
             "equations": len(EQUATIONS),

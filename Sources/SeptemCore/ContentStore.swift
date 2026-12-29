@@ -49,6 +49,9 @@ public final class ContentStore {
     public let vocab: [VocabWord]
     public let ipaGroups: [IPAGroup]
     public let shadowSentences: [ShadowSentence]
+    public let recitationPassages: [RecitationPassage]
+    public let recitationPlan: [RecitationDayPlan]
+    public let recitationWordlists: [RecitationWordlistGroup]
 
     public let archivedKPIds: Set<String>
     public let archivedItemIds: Set<String>
@@ -377,6 +380,16 @@ public final class ContentStore {
             return decoded
         }
 
+        func decodeDataset<T: Decodable>(_ key: String, as type: T.Type, default defaultValue: T) -> T {
+            let rows = (try? db.query("SELECT payload_json FROM datasets WHERE key = ?", bindings: [.text(key)])) ?? []
+            guard let text = rows.first?["payload_json"]?.stringValue,
+                  let data = text.data(using: .utf8),
+                  let decoded = try? decoder.decode(T.self, from: data) else {
+                return defaultValue
+            }
+            return decoded
+        }
+
         self.poems = decodeDataset("poems", as: [PoemEntry].self)
         self.masterpieces = decodeDataset("masterpieces", as: [MasterpieceEntry].self)
         self.elements = decodeDataset("elements", as: [ChemElement].self)
@@ -390,6 +403,9 @@ public final class ContentStore {
         self.vocab = decodeDataset("vocab", as: [VocabWord].self)
         self.ipaGroups = decodeDataset("ipa", as: [IPAGroup].self)
         self.shadowSentences = decodeDataset("shadow_sentences", as: [ShadowSentence].self)
+        self.recitationPassages = decodeDataset("recitation_passages", as: [RecitationPassage].self, default: [])
+        self.recitationPlan = decodeDataset("recitation_plan", as: [RecitationDayPlan].self, default: [])
+        self.recitationWordlists = decodeDataset("recitation_wordlists", as: [RecitationWordlistGroup].self, default: [])
 
         self.kpById = Dictionary(uniqueKeysWithValues: knowledgePoints.map { ($0.id, $0) })
         self.itemById = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
